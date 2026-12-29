@@ -418,13 +418,19 @@ $('#wper').addEventListener('change',()=>{if($('#wper').value!=='uit')$('#rper')
 $('#rlijst').onclick=()=>$('#list').scrollIntoView({block:'start'});$('#rwis').onclick=()=>{stop();VELD.forEach(k=>$('#r'+k).value='');rv={};$('#rvan').focus({preventScroll:true})};
 $('#rom').onclick=()=>{const a=$('#rvan').value,b=rv.van;$('#rvan').value=$('#rnaar').value;rv.van=rv.naar;$('#rnaar').value=a;rv.naar=b;route()};
 
-/* ---------- volgen met RSS: feeds van rss.py ---------- */
+/* ---------- blijf op de hoogte: feeds van rss.py ---------- */
 let FD=null,fa='';const fbasis=location.protocol==='file:'?ADRES:location.origin+location.pathname.replace(/index\.html$/,'');
-const feeds=async()=>{if(FD)return;try{const r=await fetch('rss/lijst.json',{cache:'no-cache'});if(!r.ok)throw 0;const o=await r.json();FD=new Map([...o.gemeenten,...o.wegen].map(f=>[naam0(f[0]),f]));$('#fl').innerHTML=[...FD.values()].map(f=>`<option value="${esc(f[0])}">`).join('')}catch(e){$('#fs').textContent='De feeds konden niet laden. Probeer het later opnieuw.'}};
+let fbez=null,fkeus='';const feeds=()=>FD?Promise.resolve():fbez||(fbez=haalF().finally(()=>fbez=null));
+const haalF=async()=>{try{const r=await fetch('rss/lijst.json',{cache:'no-cache'});if(!r.ok)throw 0;const o=await r.json();FD=new Map([...o.gemeenten,...o.wegen].map(f=>[naam0(f[0]),f]));$('#fl').innerHTML=[...FD.values()].map(f=>`<option value="${esc(f[0])}">`).join('')}catch(e){$('#fs').textContent='De feeds konden niet laden. Probeer het later opnieuw.'}};
 async function volg(){await feeds();if(!FD)return;const t=$('#fz').value.trim(),f=FD.get(naam0(t))||FD.get(naam0(t).replace(/\s/g,''));$('#fu').hidden=!f;
- if(!f){$('#fs').textContent=t.length>1&&!document.activeElement.matches('#fz')?'Deze gemeente of weg is niet gevonden.':'Kies een gemeente of weg. Je krijgt nieuw werk dan in je RSS-lezer.';return}
- fa=fbasis+'rss/'+f[1];$('#fa').value=fa;$('#fs').innerHTML=`Nu ${f[2]} keer wegwerk en ${f[3]} ${f[3]===1?'project':'projecten'}. Plak dit adres in je RSS-lezer, of <a href="${esc(fa)}" target="_blank" rel="noopener">bekijk de feed</a>.`}
-$('#fz').addEventListener('focus',feeds);$('#fz').oninput=$('#fz').onchange=volg;$('#fa').onfocus=e=>e.target.select();
+ if(!f){$('#fs').textContent=t.length>1&&!document.activeElement.matches('#fz')?'Deze gemeente of weg is niet gevonden.':'Kies een gemeente of weg.';return}
+ fa=fbasis+'rss/'+f[1];$('#fa').value=fa;
+ // De maildienst haalt de feed zelf op, dus altijd het openbare adres
+ $('#fm').href='https://feedrabbit.com/subscriptions/new?url='+encodeURIComponent(ADRES.replace(/\/?$/,'/')+'rss/'+f[1]);
+ $('#fs').textContent=`${f[0]}: nu ${f[2]} keer wegwerk en ${f[3]} ${f[3]===1?'project':'projecten'}.`}
+// Een gekozen gemeente staat meteen klaar om te volgen
+async function volgK(n){fkeus=n;await feeds();if(fkeus===n&&FD&&FD.has(naam0(n))){$('#fz').value=n;volg()}}
+$('#fz').addEventListener('focus',feeds);$('#fz').oninput=$('#fz').onchange=()=>{fkeus='';volg()};$('#fa').onfocus=e=>e.target.select();
 $('#fk2').onclick=async()=>{try{await navigator.clipboard.writeText(fa);$('#fs').textContent='Het adres is gekopieerd. Plak het in je RSS-lezer.'}catch(e){$('#fa').focus();$('#fa').select()}};
 
 /* ---------- start ---------- */
@@ -463,9 +469,9 @@ async function start(){
  $('#zi').onclick=()=>map.zoomIn();$('#zo').onclick=()=>map.zoomOut();
  $('#stad').onclick=e=>{const b=e.target.closest('button');if(!b)return;if(small())$('#mapw').scrollIntoView({block:'start'});if(hier)stop();close();
   if(b.getAttribute('aria-pressed')==='true')return home();
-  const[x,y,X,Y]=STEDEN[b.dataset.s].beeld;go([[x,y],[X,Y]],{padding:4});if(map.getZoom()<LZ)map.jumpTo({center:[(x+X)/2,(y+Y)/2],zoom:LZ+.2});moved()};
+  volgK(b.dataset.s);const[x,y,X,Y]=STEDEN[b.dataset.s].beeld;go([[x,y],[X,Y]],{padding:4});if(map.getZoom()<LZ)map.jumpTo({center:[(x+X)/2,(y+Y)/2],zoom:LZ+.2});moved()};
  $('#zr').onclick=e=>{const b=e.target.closest('button');if(!b)return;$('#zr').hidden=true;
-  if(b.dataset.p){if(hier)stop();close();const n=b.dataset.p,s=STEDEN[n],c=GEO.steden.find(c=>c[0]===n);$('#zoek').value='';c?map.jumpTo({center:[c[1],c[2]],zoom:LZ+1.2}):go([s.beeld.slice(0,2),s.beeld.slice(2)],{padding:4});draw();moved();return}
+  if(b.dataset.p){if(hier)stop();close();const n=b.dataset.p;volgK(n);const s=STEDEN[n],c=GEO.steden.find(c=>c[0]===n);$('#zoek').value='';c?map.jumpTo({center:[c[1],c[2]],zoom:LZ+1.2}):go([s.beeld.slice(0,2),s.beeld.slice(2)],{padding:4});draw();moved();return}
   naar(DATA[b.dataset.i])};
  const naar=(d,w)=>{if(small())$('#mapw').scrollIntoView({block:'start'});if(!w&&!vis.includes(d)){typ='';$('#typ').querySelectorAll('button').forEach(x=>x.setAttribute('aria-pressed',!x.dataset.t));$('#prov').value=$('#soort').value='';B.forEach(x=>on.add(x[0]));if(hier)stop();if(jaar&&!loopt(d)){jaar=0;pauze()}draw()}
   close();

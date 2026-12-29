@@ -47,6 +47,7 @@ Open `site/index.html` niet rechtstreeks: de kaartbestanden laden alleen via een
 - Een open pop-up staat in de url: `#project=naam` (uit wegnummer, naam en gemeente, zie `slug` in `app.js`) of `#wegwerk=lengtegraad,breedtegraad`. Hernoem je een project, dan werkt een oude link niet meer. Zet de locatie van de bezoeker nooit in de url.
 - In de buurt rekent alles uit in de browser. Stuur de locatie van de bezoeker nergens heen. Locatie werkt alleen op `localhost` en via https.
 - Werk op je route (`route()` in `app.js`) rekent alles uit in de browser. Gebruik geen externe routedienst en zet de route niet in de url of op de deelafbeelding. `langs()` bepaalt wat meetelt: een lijn moet een stuk meelopen met de route, bij Rijkswaterstaat ook in dezelfde rijrichting. Gemeentelijk werk telt niet mee op een stuk snelweg.
+- Blijf op de hoogte: een gekozen gemeente vult het veld vanzelf in (`volgK()`). De e-mailknop is een link naar Feedrabbit met de feed al ingevuld; de bezoeker maakt daar zelf een account. De site verwerkt zelf geen e-mailadressen.
 - RSS: adressen van feeds en kenmerken (`guid`) mogen niet veranderen, anders krijgen volgers alles dubbel of niets meer. `slug()` in `rss.py` moet gelijk blijven aan `slug()` in `app.js`.
 - Wegwerk van NDW is paars: gevuld = weg dicht, open = andere hinder. Zichtbaar vanaf zoom `WZ` in `app.js`, bij zoeken en in In de buurt.
 - Neem uit NDW-meldingen geen vrije tekst over: daar staan soms namen, telefoonnummers en huisadressen in. Alleen de straat, vaste categorieën, datums en de wegbeheerder.
