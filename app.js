@@ -263,6 +263,74 @@ async function amsterdam(){if(aS)return;aS=1;const b=await get('amsterdam.json',
  put('aplaats',fc(b.places.map(p=>pt(p[2],p[3],{n:p[0],k:p[1]}))));put('astation',fc(b.stations.map(p=>pt(p[2],p[3],{n:p[0]}))));put('apark',fc(b.parks.map(p=>pt(p[1],p[2],{n:p[0]}))))}
 async function huizen(){if(hS)return;hS=1;const b=await get('gebouwen.json','Gebouwen laden');if(!b){hS=0;return}put('huis',fc(Object.values(b).flat().map(poly)))}
 
+/* ---------- deel de kaart als afbeelding ---------- */
+// NAAM en ADRES staan in het watermerk en in de berichten. Op localhost verwijst de link naar de openbare site.
+const NAAM=$('#kop h1').textContent,ADRES=/^(localhost|127\.|\[)/.test(location.hostname)?'https://maximaliteit.github.io/verkeersprojecten/':location.origin+location.pathname.replace(/index\.html$/,'');
+let png=null,pnaam='',purl='';
+// Tekent een icoon uit page.html op de afbeelding
+function icoon(g,n,x,y,m,kl){const s=document.getElementById('i-'+n);g.save();g.translate(x,y);g.scale(m/24,m/24);g.strokeStyle=kl;g.lineCap=g.lineJoin='round';s.querySelectorAll('path').forEach(p=>{g.lineWidth=+(p.getAttribute('stroke-width')||2.2);g.stroke(new Path2D(p.getAttribute('d')))});g.restore()}
+const vak4=(g,x,y,w,h,r)=>{g.beginPath();g.roundRect(x,y,w,h,Math.min(r,w/2,h/2))};
+const midden=(g,t,x,y)=>{const m=g.measureText(t);g.fillText(t,x-m.width/2,y+(m.actualBoundingBoxAscent-m.actualBoundingBoxDescent)/2)};
+// De tekens zijn HTML en staan dus niet op het canvas van de kaart: teken ze na met hun eigen stijl
+function teken(g,el,d,o){const m=el.firstElementChild,r=m.getBoundingClientRect(),c=getComputedStyle(m),x=r.left-o.left,y=r.top-o.top,w=r.width,h=r.height,b=parseFloat(c.borderTopWidth),R=c.borderTopLeftRadius.includes('%')?w/2:parseFloat(c.borderTopLeftRadius),V=n=>getComputedStyle(document.documentElement).getPropertyValue(n).trim();
+ g.save();g.globalAlpha=+c.opacity;g.save();g.shadowColor='#0006';g.shadowBlur=6*g.pr;g.shadowOffsetY=2*g.pr;g.fillStyle=c.borderTopColor;vak4(g,x,y,w,h,R);g.fill();g.restore();
+ g.strokeStyle=V('--edge');g.lineWidth=1;vak4(g,x-.5,y-.5,w+1,h+1,R+.5);g.stroke();g.fillStyle=c.backgroundColor;vak4(g,x+b,y+b,w-2*b,h-2*b,Math.max(0,R-b));g.fill();
+ const i=m.querySelector('.bd'),I=i.querySelector('svg').getBoundingClientRect(),s=getComputedStyle(i);
+ if(parseFloat(c.fontSize)>0){g.fillStyle=c.color;g.font=`800 ${c.fontSize} Overpass,"Segoe UI",system-ui,sans-serif`;midden(g,sym(d),x+w/2,y+h/2);
+  const q=i.getBoundingClientRect(),X=q.left-o.left+q.width/2,Y=q.top-o.top+q.height/2;g.beginPath();g.arc(X,Y,q.width/2,0,7);g.fillStyle=s.backgroundColor;g.fill();g.stroke()}
+ icoon(g,d.t==='ov'?'trein':'weg',I.left-o.left,I.top-o.top,I.width,s.color);g.restore()}
+// Wacht tot alle kaartdelen er zijn en geeft het canvas terug op het moment dat het beeld vers getekend is
+const vers=f=>new Promise((ok,nee)=>{const t=setTimeout(()=>nee(new Error('te laat')),15000),klaar=()=>{map.once('render',()=>{clearTimeout(t);try{ok(f(map.getCanvas()))}catch(e){nee(e)}});map.triggerRepaint()};map.once('idle',klaar);map.triggerRepaint()});
+async function foto(){
+ const W=map.getContainer().clientWidth,H=map.getContainer().clientHeight,pr0=map.getPixelRatio(),pr=Math.max(2,Math.min(3,pr0)),h0=src.hier,css=getComputedStyle(document.documentElement),V=n=>css.getPropertyValue(n).trim(),F='Overpass,"Segoe UI",system-ui,sans-serif';
+ await document.fonts.ready;
+ // Legenda: alleen wat er in beeld is
+ const o=map.getContainer().getBoundingClientRect(),inB=DATA.filter(d=>vis.includes(d)&&(p=>p.x>=0&&p.y>=0&&p.x<=W&&p.y<=H)(map.project(d.c))),K=B.filter(b=>inB.some(d=>d.b===b[0])).map(b=>({t:b[1],k:V('--c-'+cls(b[0])),r:b[0]==='x'}));
+ if(map.getLayer('ww')){const w=map.queryRenderedFeatures({layers:['ww','wwl']});if(w.length)K.push({t:'Wegwerk',k:V('--ww'),o:1})}
+ const c=document.createElement('canvas'),g=c.getContext('2d');g.pr=pr;
+ g.font='600 13px '+F;let lx=14,ly=0;K.forEach(k=>{const w=22+g.measureText(k.t).width;if(lx+w>W-14&&lx>14){lx=14;ly++}k.x=lx;k.y=ly;lx+=w+18});
+ const S=K.length?18+(ly+1)*22:0;c.width=Math.round(W*pr);c.height=Math.round((H+S)*pr);
+ try{if(h0!==E)put('hier',E);if(pr!==pr0)map.setPixelRatio(pr);await vers(k=>g.drawImage(k,0,0,Math.round(W*pr),Math.round(H*pr)))}
+ finally{if(pr!==pr0)map.setPixelRatio(pr0);if(h0!==E)put('hier',h0)}
+ g.scale(pr,pr);g.textBaseline='alphabetic';
+ g.save();g.beginPath();g.rect(0,0,W,H);g.clip();const bij=new Map(DATA.map(d=>[d.el,d]));DATA.forEach(d=>d.el.firstChild.classList.remove('nieuw'));
+ map.getContainer().querySelectorAll('.maplibregl-marker').forEach(el=>{const d=bij.get(el);if(d)teken(g,el,d,o)});g.restore();
+ const P=V('--panel'),T=V('--fg'),dicht=(x,y,w,h,r)=>{g.save();g.shadowColor='#0005';g.shadowBlur=10*pr;g.shadowOffsetY=2*pr;g.fillStyle=P;vak4(g,x,y,w,h,r);g.fill();g.restore()};
+ // Jaar van het afspelen op de afbeelding
+ if(jaar){g.font='800 30px '+F;const w=g.measureText(jaar).width;dicht(12,12,w+28,46,8);g.fillStyle=T;midden(g,String(jaar),26+w/2,35)}
+ // Watermerk: logo, naam en adres
+ const adr=ADRES.replace(/^https?:\/\//,'').replace(/\/$/,'');g.font='600 11.5px '+F;const wa=g.measureText(adr).width;g.font='800 19px '+F;const wn=g.measureText(NAAM).width,ww=Math.min(W-24,58+Math.max(wa,wn)+14),y=H-24-12-48;
+ dicht(12,y,ww,48,9);g.fillStyle='#f2c314';vak4(g,19,y+9,42,30,7);g.fill();icoon(g,'weg',22.500,y+15.500,17,'#231c00');icoon(g,'trein',40.500,y+15.500,17,'#231c00');
+ g.fillStyle=T;g.font='800 19px '+F;g.fillText(NAAM,70,y+25);g.fillStyle=V('--mut');g.font='600 11.5px '+F;g.fillText(adr,70,y+40,W-24-72);
+ // Datum en verplichte naamsvermelding van de kaartgegevens
+ const at=new Date().toLocaleDateString('nl-NL',{day:'numeric',month:'long',year:'numeric'})+'  © OpenMapTiles © OpenStreetMap';g.font='500 11px '+F;const wt_=g.measureText(at).width;g.fillStyle=P;g.fillRect(W-wt_-16,H-20,wt_+16,20);g.fillStyle=V('--mut');g.fillText(at,W-wt_-8,H-6);
+ if(S){g.fillStyle=P;g.fillRect(0,H,W,S);g.fillStyle=V('--line');g.fillRect(0,H,W,1);g.font='600 13px '+F;K.forEach(k=>{const Y=H+20+k.y*22;g.fillStyle=k.k;if(k.o){g.beginPath();g.arc(k.x+7,Y,6,0,7)}else vak4(g,k.x,Y-7,14,14,3);g.fill();if(k.r){g.strokeStyle=V('--c-q');g.lineWidth=1.5;g.stroke()}g.fillStyle=T;const m=g.measureText('H');g.fillText(k.t,k.x+22,Y+m.actualBoundingBoxAscent/2)})}
+ return new Promise((ok,nee)=>c.toBlob(b=>b?ok(b):nee(new Error('leeg')),'image/png'))}
+
+const MAC=/Mac/.test(navigator.platform),ds=(t,l)=>{$('#ds').textContent=t;if(l){const a=document.createElement('a');a.href=l;a.target='_blank';a.rel='noopener';a.textContent=' Openen';$('#ds').append(a)}};
+const bestand=()=>new File([png],pnaam,{type:'image/png'});
+// Telefoon of tablet: het deelmenu van het toestel stuurt de afbeelding zelf mee
+const toestel=()=>{try{return matchMedia('(pointer:coarse)').matches&&!!navigator.canShare&&navigator.canShare({files:[bestand()]})}catch(e){return false}};
+const opslaan=()=>{const a=document.createElement('a');a.href=purl;a.download=pnaam;document.body.append(a);a.click();a.remove()};
+const kopieer=async()=>{try{await navigator.clipboard.write([new ClipboardItem({'image/png':png})]);return true}catch(e){return false}};
+const bericht=()=>{const s=document.querySelector('#stad [aria-pressed=true]');return'Wegwerk en ov-projecten'+(s?' in '+s.dataset.s:' in Nederland')+(jaar?' in '+jaar:'')+' op de kaart van '+NAAM};
+const VIA={linkedin:['LinkedIn',(t,u)=>'https://www.linkedin.com/feed/?shareActive=true&text='+encodeURIComponent(t+': '+u)],x:['X',(t,u)=>'https://x.com/intent/post?text='+encodeURIComponent(t)+'&url='+encodeURIComponent(u)],whatsapp:['WhatsApp',(t,u)=>'https://wa.me/?text='+encodeURIComponent(t+': '+u)],mail:['je e-mail',(t,u)=>'mailto:?subject='+encodeURIComponent(t)+'&body='+encodeURIComponent(t+':\n'+u+'\n\n')]};
+const DB=()=>document.querySelectorAll('#deel .d2 button,#deel .d4 button');
+let dv=0;
+$('#dk').onclick=async()=>{if(!map)return;const n=++dv;if(klok)pauze();close();png=null;$('#dimg').hidden=true;DB().forEach(b=>b.disabled=true);ds('Afbeelding maken…');$('#deel').showModal();
+ try{const b=await foto();if(n!==dv)return;png=b;const s=document.querySelector('#stad [aria-pressed=true]');pnaam=[NAAM,s&&s.dataset.s,jaar||'',new Date().toLocaleDateString('sv-SE')].filter(Boolean).join('-').toLowerCase().normalize('NFD').replace(/[^a-z0-9-]+/g,'-').replace(/-+/g,'-')+'.png';
+  if(purl)URL.revokeObjectURL(purl);purl=URL.createObjectURL(b);$('#dimg').src=purl;$('#dimg').hidden=false;DB().forEach(b=>b.disabled=false);ds(toestel()?'Kies hierna de app in het deelmenu van je toestel. De afbeelding gaat mee.':'Bij delen wordt de afbeelding gekopieerd. Plak hem daarna in je bericht.')}
+ catch(e){if(n===dv)ds('De afbeelding kon niet worden gemaakt. Sluit dit venster en probeer het opnieuw.')}};
+$('#deel').addEventListener('close',()=>dv++);$('#dx').onclick=()=>$('#deel').close();$('#deel').onclick=e=>{if(e.target===e.currentTarget)e.currentTarget.close()};
+$('#dpng').onclick=()=>{opslaan();ds('Opgeslagen als '+pnaam+'.')};
+$('#dkop').onclick=async()=>ds(await kopieer()?'De afbeelding is gekopieerd.':'Kopiëren lukt niet in deze browser. Gebruik PNG opslaan.');
+$('#deel .d4').onclick=async e=>{const b=e.target.closest('button');if(!b||!png)return;const[n,f]=VIA[b.dataset.via],t=bericht(),u=f(t,ADRES);
+ if(toestel()){try{await navigator.share({files:[bestand()],title:NAAM,text:t+': '+ADRES});return}catch(x){if(x.name==='AbortError')return}}
+ // Websites kunnen geen afbeelding meesturen naar deze diensten: kopieer hem, of sla hem op als dat niet mag
+ const k=await kopieer();if(!k)opslaan();const uit=k?`De afbeelding is gekopieerd. Plak hem in ${n==='je e-mail'?n:'je bericht op '+n} met ${MAC?'Cmd':'Ctrl'}+V.`:`De afbeelding is opgeslagen als ${pnaam}. Voeg hem toe aan ${n==='je e-mail'?n:'je bericht op '+n}.`;
+ if(b.dataset.via==='mail'){location.href=u;ds(uit);return}
+ const w=window.open(u,'_blank');if(w)w.opener=null;ds(uit,w?'':u)};
+
 /* ---------- start ---------- */
 const NL=[[3.3,50.72],[7.25,53.58]],inS=s=>{const b=map.getBounds(),x=STEDEN[s].box;return b.getWest()<x[2]&&b.getEast()>x[0]&&b.getSouth()<x[3]&&b.getNorth()>x[1]};
 const TOP=10;$('#ngem').textContent=STAD.length;
