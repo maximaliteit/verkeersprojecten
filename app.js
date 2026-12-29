@@ -152,12 +152,15 @@ function spread(){
  put('lead',fc(F));if(pop&&cur)pop.setOffset([cur.off[0],cur.off[1]-14])}
 let pop=null;
 function mark(d,v){if(!d)return;const e=d.el.firstChild;e.classList.toggle('on',v);d.el.style.zIndex=v?9:'';document.querySelectorAll('#list button').forEach(b=>{if(+b.dataset.i===d.i)v?b.setAttribute('aria-current','true'):b.removeAttribute('aria-current')})}
-function close(){const p=pop;pop=null;mark(cur,false);cur=null;if(p)p.remove()}
-function open(d){close();cur=d;mark(d,true);const o=d.off||[0,0];venster(d.c,popHtml(d),[o[0],o[1]-14])}
+// Wat open staat, staat ook in de url: #project=naam of #wegwerk=lengtegraad,breedtegraad (NDW heeft geen vaste nummers)
+const slug=d=>(d.r+' '+d.n+' '+(d.a||'')).toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'');
+const url=h=>{if(location.hash!==h)try{history.replaceState(null,'',location.pathname+location.search+h)}catch(e){}};
+function close(){const p=pop;pop=null;mark(cur,false);cur=null;if(p){p.remove();url('')}}
+function open(d){close();cur=d;url('#project='+slug(d));mark(d,true);const o=d.off||[0,0];venster(d.c,popHtml(d),[o[0],o[1]-14])}
 function venster(c,html,offset){const w=$('#map').clientWidth;
  const p=pop=new maplibregl.Popup({maxWidth:Math.min(350,w-24)+'px',offset,anchor:'bottom',closeOnClick:true,focusAfterOpen:false}).setLngLat(c).setHTML(html).addTo(map);
  p.getElement().querySelector('.maplibregl-popup-close-button').setAttribute('aria-label','Sluiten');
- p.on('close',()=>{if(pop===p){pop=null;mark(cur,false);cur=null}});
+ p.on('close',()=>{if(pop===p){pop=null;mark(cur,false);cur=null;url('')}});
  const r=p.getElement().getBoundingClientRect(),m=$('#map').getBoundingClientRect();let dx=0,dy=0;const T=small()?12:66;if(r.top<m.top+T)dy=r.top-m.top-T;if(r.left<m.left+12)dx=r.left-m.left-12;else if(r.right>m.right-12)dx=r.right-m.right+12;if(dx||dy)map.panBy([dx,dy],{duration:250})}
 $('#typ').onclick=e=>{const b=e.target.closest('button');if(!b)return;typ=b.dataset.t;$('#typ').querySelectorAll('button').forEach(x=>x.setAttribute('aria-pressed',x===b));draw()};
 $('#leg').onclick=e=>{const b=e.target.closest('button');if(!b)return;const k=b.dataset.b;if(on.size===B.length){on.clear();on.add(k)}else if(on.has(k)){on.delete(k);if(!on.size)B.forEach(x=>on.add(x[0]))}else on.add(k);draw()};
@@ -240,7 +243,7 @@ const wli=d=>`<li><button type="button" data-w="${d.j}"><span class="wd${dicht(d
 function wlijst(R0){if(!WW||jaar||$('#wper').value==='uit'||typ==='ov')return'';const n=WV.length,p=R0?` binnen ${R0} km`:' gevonden';
  return n?`<li class="hd" id="wkop" tabindex="-1">Wegwerk: ${n} ${n===1?'melding':'meldingen'}${p}</li>`+WV.slice(0,wmax).map(wli).join('')+(n>wmax?`<li><button type="button" class="meer" data-meer="1">Toon meer wegwerk</button></li>`:''):`<li class="hd">Wegwerk: geen meldingen${p}</li>`}
 const wHtml=L=>`<div class="pop k-ww"><p class="kick">${ic('kegel')}Wegwerk</p>${L.slice(0,5).map(d=>`<section><h2>${esc(d.n)}</h2><dl>${dt('kal','Wanneer')}<dd>${wan(d)}</dd>${dt('letop','Gevolg')}<dd>${GEV[d.g]}</dd>${dt('werk','Werk')}<dd>${d.k}</dd>${dt('stad','Beheerder')}<dd>${esc(d.b)}</dd>${hier?`${dt('route','Afstand')}<dd>${afst(d.km)}</dd>`:''}</dl></section>`).join('')}${L.length>5?`<p>Hier zijn nog ${L.length-5} meldingen. Zoom verder in.</p>`:''}<p><a href="https://opendata.ndw.nu/" target="_blank" rel="noopener">NDW open data</a>, ${dag(wt)} ${uur(wt)}</p></div>`;
-function openW(L,c){close();venster(c||L[0].c,wHtml(L),[0,-10])}
+function openW(L,c){close();url('#wegwerk='+L[0].c.join());venster(c||L[0].c,wHtml(L),[0,-10])}
 const wlaag=()=>{if(map&&map.getLayer('ww'))map.setLayerZoomRange('ww',hier?0:WZ,24)};
 $('#wper').onchange=$('#wdicht').onchange=()=>{wmax=30;close();draw();if(map)moved()};
 setInterval(()=>{if(WW&&!document.hidden&&!pop)laadW(true)},9e5);
@@ -379,10 +382,17 @@ async function start(){
  $('#list').onclick=e=>{const b=e.target.closest('button');if(!b)return;if(b.dataset.spring){naarW();return}
   if(b.dataset.meer){const n=document.querySelectorAll('#list [data-w]').length;wmax+=30;draw();document.querySelectorAll('#list [data-w]')[n]?.focus();return}
   const w=b.dataset.w!==undefined,d=w?WW[b.dataset.w]:DATA[b.dataset.i];naar(d,w)};
+ // Een link met een project of wegwerk opent dat meteen, ook als je de url zelf aanpast
+ const uitUrl=async()=>{const h=location.hash,m=/^#(project|wegwerk)=(.+)$/.exec(h);if(!m){close();return}
+  if(m[1]==='project'){const d=DATA.find(d=>slug(d)===m[2].toLowerCase());if(d)naar(d);return}
+  const c=m[2].split(',').map(Number);if(c.length!==2||!c.every(Number.isFinite))return;
+  close();map.jumpTo({center:c,zoom:15.5});laadW();for(let i=0;i<100&&!WW;i++)await new Promise(r=>setTimeout(r,100));if(!WW||location.hash&&location.hash!==h)return;const L=WW.filter(w=>w.c[0]===c[0]&&w.c[1]===c[1]);if(L.length)openW(L)};
+ addEventListener('hashchange',uitUrl);
  const re=()=>map.setStyle(style(),{diff:false});mq.addEventListener('change',re);new MutationObserver(re).observe(document.documentElement,{attributes:true,attributeFilter:['data-theme']});
  let w=innerWidth;addEventListener('resize',()=>{if(innerWidth!==w){w=innerWidth;map.resize();if(!cur&&map.getZoom()<8)home()}});
  draw();moved();
- if(!vt){get('water.json','Kaart laden').then(g=>g&&put('water',g));get('snelwegen.json','Kaart laden').then(g=>g&&put('snel',g))}}
+ if(!vt){get('water.json','Kaart laden').then(g=>g&&put('water',g));get('snelwegen.json','Kaart laden').then(g=>g&&put('snel',g))}
+ if(location.hash)uitUrl()}
 // Ruimt op wat een eerdere proefversie met meldingen in de browser bewaarde
 try{localStorage.removeItem('meldingen')}catch(e){}
 start();
