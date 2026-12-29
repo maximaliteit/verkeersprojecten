@@ -18,7 +18,9 @@ $('#leg').innerHTML=B.map(b=>`<button type="button" data-b="${b[0]}" aria-presse
 [...new Set(DATA.flatMap(d=>d.p.split(', ')))].sort().forEach(p=>$('#prov').add(new Option(p,p)));
 const KIND={Aanleg:'Aanleg en uitbreiding',Onderhoud:'Onderhoud en vervanging',Afsluiting:'Tijdelijke afsluiting'};
 const dt=(i,t)=>`<dt>${ic(i)}${t}</dt>`;
-const popHtml=d=>`<div class="pop k-${cls(d.b)}"><p class="kick">${tic(d.t)}${d.t==='ov'?'Ov-project':'Wegproject'} <b class="b-${cls(d.b)}">${B[d.o][1]}</b></p><h2>${title(d)}</h2><dl>${dt('kal','Start')}<dd>${esc(d.s)}</dd>${d.e?`${dt('vlag','Klaar')}<dd>${esc(d.e)}</dd>`:''}${dt('werk','Werk')}<dd>${KIND[d.k]}</dd>${dt('pin',d.a?'Plaats':'Provincie')}<dd>${esc(d.a||d.p)}</dd>${hier?`${dt('route','Afstand')}<dd>${afst(d.km)}</dd>`:''}</dl><p>${esc(d.x)}</p><p><a href="${esc(d.src[1])}" target="_blank" rel="noopener">${esc(d.src[0])}</a></p></div>`;
+// Op de telefoon dekt de pop-up de knop Deel kaart af, daarom staat er een in de pop-up zelf
+const pdeel=()=>`<button type="button" id="pdeel">${ic('deel')}Deel</button>`;
+const popHtml=d=>`<div class="pop k-${cls(d.b)}"><p class="kick">${tic(d.t)}${d.t==='ov'?'Ov-project':'Wegproject'} <b class="b-${cls(d.b)}">${B[d.o][1]}</b></p><h2>${title(d)}</h2><dl>${dt('kal','Start')}<dd>${esc(d.s)}</dd>${d.e?`${dt('vlag','Klaar')}<dd>${esc(d.e)}</dd>`:''}${dt('werk','Werk')}<dd>${KIND[d.k]}</dd>${dt('pin',d.a?'Plaats':'Provincie')}<dd>${esc(d.a||d.p)}</dd>${hier?`${dt('route','Afstand')}<dd>${afst(d.km)}</dd>`:''}</dl><p>${esc(d.x)}</p><p><a href="${esc(d.src[1])}" target="_blank" rel="noopener">${esc(d.src[0])}</a></p>${pdeel()}</div>`;
 
 /* ---------- kaartstijl ---------- */
 const mq=matchMedia('(prefers-color-scheme: dark)'),dark=()=>{const t=document.documentElement.dataset.theme;return t?t==='dark':mq.matches};
@@ -242,7 +244,7 @@ function wstand(){const z=map?map.getZoom():0,u=$('#wper').value==='uit',oud=nu(
 const wli=d=>`<li><button type="button" data-w="${d.j}"><span class="wd${dicht(d)?' vol':''}" aria-hidden="true"></span><span><strong>${esc(d.n)}</strong><small>${hier?afst(d.km)+' · ':''}${GEV[d.g]} · ${wan(d,1)}</small></span></button></li>`;
 function wlijst(R0){if(!WW||jaar||$('#wper').value==='uit'||typ==='ov')return'';const n=WV.length,p=R0?` binnen ${R0} km`:' gevonden';
  return n?`<li class="hd" id="wkop" tabindex="-1">Wegwerk: ${n} ${n===1?'melding':'meldingen'}${p}</li>`+WV.slice(0,wmax).map(wli).join('')+(n>wmax?`<li><button type="button" class="meer" data-meer="1">Toon meer wegwerk</button></li>`:''):`<li class="hd">Wegwerk: geen meldingen${p}</li>`}
-const wHtml=L=>`<div class="pop k-ww"><p class="kick">${ic('kegel')}Wegwerk</p>${L.slice(0,5).map(d=>`<section><h2>${esc(d.n)}</h2><dl>${dt('kal','Wanneer')}<dd>${wan(d)}</dd>${dt('letop','Gevolg')}<dd>${GEV[d.g]}</dd>${dt('werk','Werk')}<dd>${d.k}</dd>${dt('stad','Beheerder')}<dd>${esc(d.b)}</dd>${hier?`${dt('route','Afstand')}<dd>${afst(d.km)}</dd>`:''}</dl></section>`).join('')}${L.length>5?`<p>Hier zijn nog ${L.length-5} meldingen. Zoom verder in.</p>`:''}<p><a href="https://opendata.ndw.nu/" target="_blank" rel="noopener">NDW open data</a>, ${dag(wt)} ${uur(wt)}</p></div>`;
+const wHtml=L=>`<div class="pop k-ww"><p class="kick">${ic('kegel')}Wegwerk</p>${L.slice(0,5).map(d=>`<section><h2>${esc(d.n)}</h2><dl>${dt('kal','Wanneer')}<dd>${wan(d)}</dd>${dt('letop','Gevolg')}<dd>${GEV[d.g]}</dd>${dt('werk','Werk')}<dd>${d.k}</dd>${dt('stad','Beheerder')}<dd>${esc(d.b)}</dd>${hier?`${dt('route','Afstand')}<dd>${afst(d.km)}</dd>`:''}</dl></section>`).join('')}${L.length>5?`<p>Hier zijn nog ${L.length-5} meldingen. Zoom verder in.</p>`:''}<p><a href="https://opendata.ndw.nu/" target="_blank" rel="noopener">NDW open data</a>, ${dag(wt)} ${uur(wt)}</p>${pdeel()}</div>`;
 function openW(L,c){close();url('#wegwerk='+L[0].c.join());venster(c||L[0].c,wHtml(L),[0,-10])}
 const wlaag=()=>{if(map&&map.getLayer('ww'))map.setLayerZoomRange('ww',hier?0:WZ,24)};
 $('#wper').onchange=$('#wdicht').onchange=()=>{wmax=30;close();draw();if(map)moved()};
@@ -310,29 +312,37 @@ async function foto(){
  if(S){g.fillStyle=P;g.fillRect(0,H,W,S);g.fillStyle=V('--line');g.fillRect(0,H,W,1);g.font='600 13px '+F;K.forEach(k=>{const Y=H+20+k.y*22;g.fillStyle=k.k;if(k.o){g.beginPath();g.arc(k.x+7,Y,6,0,7)}else vak4(g,k.x,Y-7,14,14,3);g.fill();if(k.r){g.strokeStyle=V('--c-q');g.lineWidth=1.5;g.stroke()}g.fillStyle=T;const m=g.measureText('H');g.fillText(k.t,k.x+22,Y+m.actualBoundingBoxAscent/2)})}
  return new Promise((ok,nee)=>c.toBlob(b=>b?ok(b):nee(new Error('leeg')),'image/png'))}
 
-const MAC=/Mac/.test(navigator.platform),ds=(t,l)=>{$('#ds').textContent=t;if(l){const a=document.createElement('a');a.href=l;a.target='_blank';a.rel='noopener';a.textContent=' Openen';$('#ds').append(a)}};
+const MAC=/Mac/.test(navigator.platform),ds=t=>$('#ds').textContent=t;
 const bestand=()=>new File([png],pnaam,{type:'image/png'});
 // Telefoon of tablet: het deelmenu van het toestel stuurt de afbeelding zelf mee
 const toestel=()=>{try{return matchMedia('(pointer:coarse)').matches&&!!navigator.canShare&&navigator.canShare({files:[bestand()]})}catch(e){return false}};
 const opslaan=()=>{const a=document.createElement('a');a.href=purl;a.download=pnaam;document.body.append(a);a.click();a.remove()};
 const kopieer=async()=>{try{await navigator.clipboard.write([new ClipboardItem({'image/png':png})]);return true}catch(e){return false}};
-const bericht=()=>{const s=document.querySelector('#stad [aria-pressed=true]');return'Wegwerk en ov-projecten'+(s?' in '+s.dataset.s:' in Nederland')+(jaar?' in '+jaar:'')+' op de kaart van '+NAAM};
-const VIA={linkedin:['LinkedIn',(t,u)=>'https://www.linkedin.com/feed/?shareActive=true&text='+encodeURIComponent(t+': '+u)],x:['X',(t,u)=>'https://x.com/intent/post?text='+encodeURIComponent(t)+'&url='+encodeURIComponent(u)],whatsapp:['WhatsApp',(t,u)=>'https://wa.me/?text='+encodeURIComponent(t+': '+u)],mail:['je e-mail',(t,u)=>'mailto:?subject='+encodeURIComponent(t)+'&body='+encodeURIComponent(t+':\n'+u+'\n\n')]};
-const DB=()=>document.querySelectorAll('#deel .d2 button,#deel .d4 button');
+// De link in het deelvenster is de huidige url, zonder extra's als ?v=2. Op localhost met het openbare adres ervoor.
+let LINK=ADRES;
+const bericht=()=>{const s=document.querySelector('#stad [aria-pressed=true]');return(cur?(cur.r?cur.r+' ':'')+cur.n+(cur.a?' ('+cur.a+')':''):'Wegwerk en ov-projecten'+(s?' in '+s.dataset.s:' in Nederland')+(jaar?' in '+jaar:''))+' op de kaart van '+NAAM};
+const E_=encodeURIComponent,VIA={linkedin:['je bericht op LinkedIn',(t,u)=>'https://www.linkedin.com/sharing/share-offsite/?url='+E_(u)],x:['je bericht op X',(t,u)=>'https://x.com/intent/post?text='+E_(t)+'&url='+E_(u)],whatsapp:['je bericht op WhatsApp',(t,u)=>'https://wa.me/?text='+E_(t+': '+u)],mail:['je e-mail',(t,u)=>'mailto:?subject='+E_(t)+'&body='+E_(t+':\n'+u+'\n\n')]};
+const DB=()=>document.querySelectorAll('#deel .d2 button');
 let dv=0;
-$('#dk').onclick=async()=>{if(!map)return;const n=++dv;if(klok)pauze();close();png=null;$('#dimg').hidden=true;DB().forEach(b=>b.disabled=true);ds('Afbeelding maken…');$('#deel').showModal();
+async function deel(){if(!map)return;const n=++dv;if(klok)pauze();png=null;$('#dimg').hidden=true;DB().forEach(b=>b.disabled=true);$('#dtoe').hidden=true;
+ LINK=ADRES+location.hash;$('#dl').value=LINK;const t=bericht();document.querySelectorAll('#deel .d4 a').forEach(a=>a.href=VIA[a.dataset.via][1](t,LINK));
+ ds('Afbeelding maken…');$('#deel').showModal();
  try{const b=await foto();if(n!==dv)return;png=b;const s=document.querySelector('#stad [aria-pressed=true]');pnaam=[NAAM,s&&s.dataset.s,jaar||'',new Date().toLocaleDateString('sv-SE')].filter(Boolean).join('-').toLowerCase().normalize('NFD').replace(/[^a-z0-9-]+/g,'-').replace(/-+/g,'-')+'.png';
-  if(purl)URL.revokeObjectURL(purl);purl=URL.createObjectURL(b);$('#dimg').src=purl;$('#dimg').hidden=false;DB().forEach(b=>b.disabled=false);ds(toestel()?'Kies hierna de app in het deelmenu van je toestel. De afbeelding gaat mee.':'Bij delen wordt de afbeelding gekopieerd. Plak hem daarna in je bericht.')}
- catch(e){if(n===dv)ds('De afbeelding kon niet worden gemaakt. Sluit dit venster en probeer het opnieuw.')}};
+  if(purl)URL.revokeObjectURL(purl);purl=URL.createObjectURL(b);$('#dimg').src=purl;$('#dimg').hidden=false;DB().forEach(b=>b.disabled=false);const T=toestel();$('#dtoe').hidden=!T;ds(T?'De knoppen delen de link. Wil je de afbeelding meesturen, kies dan Deel afbeelding via een app.':'De knoppen delen de link en kopiëren de afbeelding, zodat je die in je bericht kunt plakken.')}
+ catch(e){if(n===dv)ds('De afbeelding kon niet worden gemaakt. De link delen kan wel.')}}
+$('#dk').onclick=deel;$('#map').addEventListener('click',e=>{if(e.target.closest('#pdeel'))deel()});
 $('#deel').addEventListener('close',()=>dv++);$('#dx').onclick=()=>$('#deel').close();$('#deel').onclick=e=>{if(e.target===e.currentTarget)e.currentTarget.close()};
+$('#dl').onfocus=e=>e.target.select();
+$('#dlk').onclick=async()=>{try{await navigator.clipboard.writeText(LINK);ds('De link is gekopieerd.')}catch(e){$('#dl').focus();$('#dl').select();ds('Kopiëren lukt niet vanzelf. De link is geselecteerd: kopieer hem zelf.')}};
 $('#dpng').onclick=()=>{opslaan();ds('Opgeslagen als '+pnaam+'.')};
 $('#dkop').onclick=async()=>ds(await kopieer()?'De afbeelding is gekopieerd.':'Kopiëren lukt niet in deze browser. Gebruik PNG opslaan.');
-$('#deel .d4').onclick=async e=>{const b=e.target.closest('button');if(!b||!png)return;const[n,f]=VIA[b.dataset.via],t=bericht(),u=f(t,ADRES);
- if(toestel()){try{await navigator.share({files:[bestand()],title:NAAM,text:t+': '+ADRES});return}catch(x){if(x.name==='AbortError')return}}
- // Websites kunnen geen afbeelding meesturen naar deze diensten: kopieer hem, of sla hem op als dat niet mag
- const k=await kopieer();if(!k)opslaan();const uit=k?`De afbeelding is gekopieerd. Plak hem in ${n==='je e-mail'?n:'je bericht op '+n} met ${MAC?'Cmd':'Ctrl'}+V.`:`De afbeelding is opgeslagen als ${pnaam}. Voeg hem toe aan ${n==='je e-mail'?n:'je bericht op '+n}.`;
- if(b.dataset.via==='mail'){location.href=u;ds(uit);return}
- const w=window.open(u,'_blank');if(w)w.opener=null;ds(uit,w?'':u)};
+$('#dtoe').onclick=async()=>{try{await navigator.share({files:[bestand()],title:NAAM,text:bericht()+': '+LINK})}catch(x){if(x.name!=='AbortError')ds('Delen lukt niet op dit toestel. Gebruik PNG opslaan.')}};
+// Gewone links, dus de browser blokkeert ze niet als pop-up. Kopiëren begint al bij het indrukken van de muis,
+// want zodra het nieuwe tabblad voor staat mag deze pagina niet meer bij het klembord.
+let kb=null;const D4=$('#deel .d4');
+D4.addEventListener('pointerdown',e=>{kb=e.pointerType==='mouse'&&e.button===0&&e.target.closest('a')&&png?kopieer():null});
+D4.addEventListener('click',async e=>{const a=e.target.closest('a');if(!a)return;const p=kb||(png&&!toestel()?kopieer():null);kb=null;if(!p)return;
+ ds(await p?`De link staat klaar. De afbeelding is gekopieerd: plak hem in ${VIA[a.dataset.via][0]} met ${MAC?'Cmd':'Ctrl'}+V.`:'De link staat klaar. De afbeelding kopiëren lukte niet: gebruik PNG opslaan en voeg hem zelf toe.')});
 
 /* ---------- start ---------- */
 const NL=[[3.3,50.72],[7.25,53.58]],inS=s=>{const b=map.getBounds(),x=STEDEN[s].box;return b.getWest()<x[2]&&b.getEast()>x[0]&&b.getSouth()<x[3]&&b.getNorth()>x[1]};

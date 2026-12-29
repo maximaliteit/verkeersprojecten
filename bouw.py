@@ -224,7 +224,7 @@ std.append(['Den Haag',4.300,52.078,550000]);std.sort(key=lambda c:-c[3])
 G=dict(wbuiten=json.load(open('geo/wbuiten.json')),water=json.load(open('geo/water_lo.json')),grens=adm['grens'],buiten=adm['buiten'],nweg=json.load(open('geo/nroads.json')),spoor=json.load(open('geo/nlrail.json')),steden=std)
 J_=lambda o:json.dumps(o,ensure_ascii=False,separators=(',',':')).replace('</','<\\/')
 # Volledige HTML-pagina, zodat de map site/ op elke webserver werkt
-KOP='<!doctype html><html lang="nl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><style>:root{color-scheme:light}body{margin:0}[hidden]{display:none!important}</style></head><body>\n'
+KOP='<!doctype html><html lang="nl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="description" content="Kaart met wegwerk en ov-projecten in Nederland: wat er nu bezig is en wat er tot na 2030 aankomt."><meta property="og:type" content="website"><meta property="og:title" content="Wegwerkradar"><meta property="og:description" content="Kaart met wegwerk en ov-projecten in Nederland: wat er nu bezig is en wat er tot na 2030 aankomt."><style>:root{color-scheme:light}body{margin:0}[hidden]{display:none!important}</style></head><body>\n'
 try:
     t=open('page.html').read().replace('/*APP*/',open('app.js').read());open('site/index.html','w').write(KOP+t.replace('/*DATA*/','window.DATA='+J_(D)+';window.STEDEN='+J_(STEDEN)+';window.GEO='+J_(G)+';')+'\n</body></html>')
 except FileNotFoundError:pass
