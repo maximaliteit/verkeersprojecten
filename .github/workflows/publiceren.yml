@@ -1,10 +1,11 @@
-# Bouwt de site en zet hem op GitHub Pages: na elke wijziging op main en elk uur, voor vers wegwerk van NDW.
+# Bouwt de site en zet hem op GitHub Pages: na elke wijziging op main en drie keer per uur, voor vers wegwerk van NDW.
 name: Site publiceren
 on:
   push:
     branches: [main]
   schedule:
-    - cron: '23 * * * *'
+    # Drie keer per uur, want GitHub slaat geplande rondes soms over
+    - cron: '7,27,47 * * * *'
   workflow_dispatch:
 permissions:
   contents: read

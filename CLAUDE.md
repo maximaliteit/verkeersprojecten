@@ -13,11 +13,11 @@ python3 start.py                             # open http://localhost:8000, verve
 Open `site/index.html` niet rechtstreeks: de kaartbestanden laden alleen via een webserver. Pas `site/index.html` nooit met de hand aan, want `bouw.py` overschrijft hem.
 
 ## Publiceren
-- GitHub Pages, via `.github/workflows/publiceren.yml`. Elke push naar `main` bouwt de site en zet hem online. Elk uur draait dezelfde stap voor vers wegwerk.
+- GitHub Pages, via `.github/workflows/publiceren.yml`. Elke push naar `main` bouwt de site en zet hem online. Drie keer per uur staat dezelfde stap gepland voor vers wegwerk, want GitHub voert geplande rondes soms te laat of niet uit. Controleer met `gh run list -e schedule`.
 - Werkwijze: wijzig, bouw, bekijk op localhost, en push naar `main` pas als de gebruiker zegt dat het online mag.
 - `site/index.html`, `site/kaart/wegwerk.json`, `site/kaart/projecten.json` en `site/rss/` staan niet in git, want GitHub maakt ze zelf.
 - De code is openbaar. Zet er geen e-mailadressen, wachtwoorden of andere privégegevens in, en gebruik het noreply-adres van GitHub voor commits.
-- GitHub stopt het ophalen elk uur na 60 dagen zonder wijzigingen. Zet het dan weer aan onder Actions.
+- GitHub stopt het geplande ophalen na 60 dagen zonder wijzigingen. Zet het dan weer aan onder Actions.
 
 ## Bestanden
 - `projecten.py`: landelijke projecten. `a(...)` is een wegproject, `o(...)` een ov-project, `pz(...)` een gepauzeerd wegproject. Punten zijn (lengtegraad, breedtegraad). `'straight'` voor de punten betekent: teken een schets, volg geen weg of spoor.
