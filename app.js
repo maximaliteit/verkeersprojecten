@@ -1,0 +1,283 @@
+const $=s=>document.querySelector(s),esc=s=>s.replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const B=[['nu','Al bezig','nu'],['geel','2027 t/m 2030','’27'],['oranje','2031 t/m 2034','’31'],['rood','2035 of later','’35'],['?','Nog niet bekend','?'],['x','Gepauzeerd','II']];
+const cls=b=>b==='?'?'q':b,small=()=>innerWidth<821;
+const on=new Set(B.map(b=>b[0]));let typ='',cur=null,map=null;
+// lok = steden die nu in beeld zijn. hier = gekozen plek voor In de buurt.
+let lok=new Set(),hier=null;
+// Wegwerk van NDW: WW = alle meldingen, WV = na filters, WZ = zoom vanaf waar het op de kaart staat
+let WW=null,WV=[],wt=0,wmax=30,wsl='';const WZ=9.5;
+const LZ=small()?9.9:10.4,STAD=Object.keys(STEDEN);
+const sym=d=>d.b==='nu'?'nu':d.b==='?'?'?':d.b==='x'?'II':d.y[0]==='>'?d.y.slice(3)+'+':'’'+d.y.slice(2);
+const ic=n=>`<svg class="ic" aria-hidden="true"><use href="#i-${n}"/></svg>`,tic=t=>ic(t==='ov'?'trein':'weg');
+const mk=(d,s)=>`<span class="mk ${d.t} b-${cls(d.b)}${d.a?' lok':''}" aria-hidden="true">${s?'':`<i class="bd">${tic(d.t)}</i>`}${s||sym(d)}</span>`;
+const title=d=>(d.r?`<span class="sh">${d.r}</span>`:'')+esc(d.n);
+DATA.forEach((d,i)=>{d.i=i;d.o=B.findIndex(b=>b[0]===d.b)});
+$('#leg').innerHTML=B.map(b=>`<button type="button" data-b="${b[0]}" aria-pressed="true">${mk({t:'weg',b:b[0]},b[2])}<span>${b[1]}</span><b></b></button>`).join('');
+[...new Set(DATA.flatMap(d=>d.p.split(', ')))].sort().forEach(p=>$('#prov').add(new Option(p,p)));
+const KIND={Aanleg:'Aanleg en uitbreiding',Onderhoud:'Onderhoud en vervanging',Afsluiting:'Tijdelijke afsluiting'};
+const dt=(i,t)=>`<dt>${ic(i)}${t}</dt>`;
+const popHtml=d=>`<div class="pop k-${cls(d.b)}"><p class="kick">${tic(d.t)}${d.t==='ov'?'Ov-project':'Wegproject'} <b class="b-${cls(d.b)}">${B[d.o][1]}</b></p><h2>${title(d)}</h2><dl>${dt('kal','Start')}<dd>${esc(d.s)}</dd>${d.e?`${dt('vlag','Klaar')}<dd>${esc(d.e)}</dd>`:''}${dt('werk','Werk')}<dd>${KIND[d.k]}</dd>${dt('pin',d.a?'Plaats':'Provincie')}<dd>${esc(d.a||d.p)}</dd>${hier?`${dt('route','Afstand')}<dd>${afst(d.km)}</dd>`:''}</dl><p>${esc(d.x)}</p><p><a href="${esc(d.src[1])}" target="_blank" rel="noopener">${esc(d.src[0])}</a></p></div>`;
+
+/* ---------- kaartstijl ---------- */
+const mq=matchMedia('(prefers-color-scheme: dark)'),dark=()=>{const t=document.documentElement.dataset.theme;return t?t==='dark':mq.matches};
+const fc=f=>({type:'FeatureCollection',features:f}),E=fc([]);
+const src={water:GEO.water,grens:GEO.grens,buiten:GEO.buiten,nweg:GEO.nweg,spoor:GEO.spoor,snel:E,aland:E,aveld:E,agroen:E,awater:E,aweg:E,aspoor:E,agracht:E,aplaats:E,astation:E,apark:E,huis:E,hier:E,
+ wbuiten:GEO.wbuiten,steden:fc(GEO.steden.map((c,i)=>({type:'Feature',properties:{n:c[0],p:c[3],i},geometry:{type:'Point',coordinates:[c[1],c[2]]}}))),lijn:E,lokaal:E,lead:E,ww:E,wwl:E};
+const FT=['Overpass,Segoe UI,system-ui,sans-serif'],FB=['Overpass Bold,Segoe UI Bold,system-ui,sans-serif'];
+const OVB=['x','q','rood','oranje','geel','nu'];
+function style(){
+ const k=dark(),c=k?{land:'#1d262b',ab:'#161d21',water:'#0d3a50',veld:'#202c28',groen:'#22382c',huis:'#2c373e',road:'#46545d',case:'#141b1f',mot:'#7186a0',rail:'#6b7780',grens:'#5f6f79',txt:'#dfe7eb',halo:'#1d262b',wt:'#86bdd6',gt:'#8db799',edge:'#0b1114'}
+  :{land:'#f6f5f0',ab:'#e6e6e1',water:'#a8cde0',veld:'#eaf0dd',groen:'#cfe2be',huis:'#e0dcd3',road:'#ffffff',case:'#c8c9c4',mot:'#7d8da3',rail:'#9a9fa3',grens:'#a9a9a4',txt:'#2a3841',halo:'#ffffff',wt:'#2f6f91',gt:'#4a7340',edge:'#13232e'};
+ const P=k?{nu:'#2ba266',geel:'#f2c314',oranje:'#ec7a13',rood:'#dc3a41',q:'#9aa8b1',x:'#9aa8b1'}:{nu:'#23935a',geel:'#f2c314',oranje:'#ec7a13',rood:'#c4232b',q:'#6b7b85',x:'#6b7b85'};
+ // Lichte tint van elke kleur, voor onder de streepjes van ov-lijnen
+ const PT=k?{nu:'#c3ecd6',geel:'#fff3bd',oranje:'#ffdcbb',rood:'#f9c9cb',q:'#e3e9ec',x:'#e3e9ec'}:{nu:'#c5ead6',geel:'#fff3b8',oranje:'#ffdcba',rood:'#f7c6c9',q:'#dde4e8',x:'#dde4e8'};
+ const pc=['match',['get','b'],...Object.entries(P).flat(),'#888'],z=(...a)=>['interpolate',['exponential',1.5],['zoom'],...a];
+ const L=[{id:'bg',type:'background',paint:{'background-color':c.land}}],add=(id,type,source,paint,layout,o)=>L.push({id,type,source,paint,layout:layout||{},...o});
+ const rnd={'line-cap':'round','line-join':'round'},halo={'text-color':c.txt,'text-halo-color':c.halo,'text-halo-width':1.6};
+ add('buiten','fill','buiten',{'fill-color':c.ab});
+ if(vt){
+  const vl=(id,type,sl,paint,layout,o)=>L.push({id,type,source:'nl','source-layer':sl,paint,layout:layout||{},...o}),cl=(...v)=>['match',['get','class'],v,true,false];
+  vl('v-bebouwd','fill','landuse',{'fill-color':k?'#273137':'#ebe8e1'},{},{filter:cl('residential','suburb','quarter','neighbourhood','commercial','retail')});
+  vl('v-werk','fill','landuse',{'fill-color':k?'#2a3036':'#e6e3e0'},{},{minzoom:9,filter:cl('industrial','railway','garages')});
+  vl('v-groen','fill','landcover',{'fill-color':['match',['get','class'],['wood','forest'],c.groen,'sand',k?'#35332a':'#f3ead0',['wetland'],k?'#1f3231':'#d9e8dc',['grass'],k?'#22342b':'#deebcf',c.veld],'fill-opacity':['interpolate',['linear'],['zoom'],7,.6,11,1]},{},{filter:cl('wood','forest','sand','wetland','grass')});
+  vl('v-kunst','fill','landuse',{'fill-color':c.groen},{},{minzoom:11,filter:cl('cemetery','pitch','stadium','playground','zoo')});
+  vl('v-water','fill','water',{'fill-color':c.water},{},{filter:['!=',['get','brunnel'],'tunnel']});
+  vl('v-sloot','line','waterway',{'line-color':c.water,'line-width':z(10,.6,14,2.4,18,8)},rnd,{minzoom:10,filter:['!=',['get','brunnel'],'tunnel']});
+  add('wbuiten','fill','wbuiten',{'fill-color':c.water});
+  vl('v-prov','line','boundary',{'line-color':c.grens,'line-width':['case',['==',['get','admin_level'],2],1.6,.8],'line-dasharray':[4,3]},{},{filter:['all',['<=',['get','admin_level'],4],['!=',['get','maritime'],1]]});
+  const V=[['service',13,z(13,.5,18,7)],['minor',12,z(12,.5,14,2.6,18,16)],['tertiary',10.5,z(10.5,.6,14,4,18,20)],['secondary',9,z(9,.6,14,5,18,22)],['primary',7.5,z(7.5,.6,14,5.5,18,24)],['trunk',6.5,z(6.5,.7,10,1.6,14,6,18,24)],['motorway',5,z(5,.9,10,2.6,14,7,18,22)]];
+  const f=n=>['all',['==',['get','class'],n],['==',['geometry-type'],'LineString']],thin=(w,q)=>['interpolate',['exponential',1.5],['zoom'],...w.slice(3).map((v,j)=>j%2?Math.max(.3,v*q):v)];
+  V.forEach(([n,mz,w])=>vl('vc-'+n,'line','transportation',{'line-color':c.case,'line-width':w},rnd,{minzoom:mz,filter:f(n)}));
+  vl('v-pad','line','transportation',{'line-color':k?'#3b474e':'#d8d5cb','line-width':z(13,.6,18,3),'line-dasharray':[3,1.5]},{},{minzoom:13,filter:f('path')});
+  V.forEach(([n,mz,w])=>vl('vf-'+n,'line','transportation',{'line-color':n==='motorway'?c.mot:n==='trunk'?(k?'#5d6e80':'#b4bfcc'):c.road,'line-width':thin(w,.76)},rnd,{minzoom:n==='motorway'||n==='trunk'?mz:Math.max(mz,n==='minor'?12.6:n==='service'?13.6:11),filter:f(n)}));
+  vl('v-spoor','line','transportation',{'line-color':c.rail,'line-width':z(7,.7,12,1.3,17,3),'line-dasharray':[4,2]},{},{minzoom:7.5,filter:cl('rail','transit')});
+ }else{
+ add('water','fill','water',{'fill-color':c.water,'fill-antialias':true},{},{filter:['>=',['get','a'],['step',['zoom'],400,7,60,8,12,9,2,10,0]]});
+ add('grens','line','grens',{'line-color':c.grens,'line-width':1,'line-dasharray':[4,3]});
+ add('spoor','line','spoor',{'line-color':c.rail,'line-width':1.2,'line-dasharray':[4,2]},{},{maxzoom:12});
+ add('nweg','line','nweg',{'line-color':k?'#5a6871':'#b4b8b8','line-width':z(6,.7,12,2.5)},rnd,{maxzoom:12});
+ }
+ const A0=L.length;
+ add('aland','fill','aland',{'fill-color':vt?(k?'#273137':'#f0ede6'):c.land},{},{minzoom:9.5});
+ add('aveld','fill','aveld',{'fill-color':c.veld},{},{minzoom:11});
+ add('agroen','fill','agroen',{'fill-color':c.groen},{},{minzoom:9.5});
+ add('awater','fill','awater',{'fill-color':c.water},{},{minzoom:9.5,filter:['>=',['get','a'],['step',['zoom'],60,11,25,12,6,13,0]]});
+ add('huis','fill','huis',{'fill-color':c.huis},{},{minzoom:13.5});
+ const RW=[[0,9.5,z(10,1,14,5,18,18)],[1,9.5,z(10,1.2,14,6,18,24)],[2,10,z(10,.9,14,5,18,22)],[3,11,z(11,.8,14,4.2,18,20)],[4,12,z(12,.5,14,2.8,18,16)],[5,13,z(13,.8,18,12)],[6,13.7,z(13.7,.6,18,7)],[7,13.7,z(13.7,.6,18,5)]].reverse();
+ RW.forEach(([i,mz,w])=>add('rc'+i,'line','aweg',{'line-color':c.case,'line-width':w,'line-gap-width':0,'line-opacity':i>4?.7:1},rnd,{minzoom:mz,filter:['==',['get','c'],i]}));
+ RW.forEach(([i,mz,w])=>add('rf'+i,'line','aweg',{'line-color':i===0?c.mot:c.road,'line-width':['interpolate',['exponential',1.5],['zoom'],...w.slice(3).map((v,j)=>j%2?Math.max(.3,v*.78):v)]},rnd,{minzoom:mz+(i>1?.6:0),filter:['==',['get','c'],i]}));
+ add('aspoor','line','aspoor',{'line-color':c.rail,'line-width':z(10,.8,16,2.5),'line-dasharray':[4,2]},{},{minzoom:11});
+ if(vt)for(let i=A0;i<L.length;i++)L[i].minzoom=Math.max(L[i].minzoom||0,13);
+ else add('snel','line','snel',{'line-color':c.mot,'line-width':z(5,.9,10,2.4,14,6,18,18)},rnd);
+ add('hier','fill','hier',{'fill-color':k?'#6db8ec':'#0b5c94','fill-opacity':.07});
+ add('hierr','line','hier',{'line-color':k?'#6db8ec':'#0b5c94','line-width':1.5,'line-dasharray':[3,2]});
+ const wk=k?'#d99bea':'#7a2a90';
+ add('wwl','line','wwl',{'line-color':wk,'line-width':z(11,1.5,14,4,18,9),'line-opacity':['case',['get','d'],.85,.4]},rnd,{minzoom:11});
+ for(const [s,w,o] of [['lijn',z(6,3,10,4.5,14,8),{}],['lokaal',z(10,3,14,7,18,16),{minzoom:LZ}]]){
+  add(s+'e','line',s,{'line-color':c.edge,'line-width':['interpolate',['linear'],['zoom'],...w.slice(3).map((v,j)=>j%2?v+2:v)],'line-opacity':.55},rnd,{...o,filter:['!',['has','g']]});
+  add(s,'line',s,{'line-color':pc,'line-width':w},rnd,{...o,filter:['all',['!',['has','g']],['!',['has','o']]]});
+  add(s+'g','line',s,{'line-color':pc,'line-width':w,'line-dasharray':[1.6,1]},{'line-join':'round'},{...o,filter:['all',['has','g'],['!',['has','o']]]});
+  // Ov als spoorlijn: lichte tint met streepjes in de volle kleur. Een schets heeft geen donkere rand.
+  // Per tijdvak een eigen paar lagen: liggen er twee op hetzelfde spoor, dan ligt het project dat het eerst start bovenop.
+  for(const b of OVB){const f=['all',['has','o'],['==',['get','b'],b]];
+   add(s+'t-'+b,'line',s,{'line-color':PT[b],'line-width':w},rnd,{...o,filter:f});
+   add(s+'o-'+b,'line',s,{'line-color':k&&(b==='q'||b==='x')?'#66757f':P[b],'line-width':w,'line-dasharray':[2,1.5]},{'line-join':'round'},{...o,filter:f})}}
+ add('ww','circle','ww',{'circle-radius':z(8,2.2,10,3.4,13,5.5,17,8),'circle-color':['case',['get','d'],wk,c.halo],'circle-stroke-color':['case',['get','d'],c.halo,wk],'circle-stroke-width':['interpolate',['linear'],['zoom'],8,.8,13,2]},{'circle-sort-key':['case',['get','d'],1,0]},{minzoom:hier?0:WZ});
+ add('kies','line','lijn',{'line-color':c.edge,'line-width':3,'line-gap-width':9},rnd,{filter:['==',['get','i'],-1]});
+ add('lead','line','lead',{'line-color':c.txt,'line-width':1,'line-opacity':.6});
+ add('leadp','circle','lead',{'circle-radius':2.5,'circle-color':c.txt},{},{filter:['==',['geometry-type'],'Point']});
+ add('t-gracht','symbol','agracht',{'text-color':c.wt,'text-halo-color':c.water,'text-halo-width':1},{'symbol-placement':'line','text-field':['get','n'],'text-font':FT,'text-size':12},{minzoom:13.5});
+ add('t-weg','symbol','aweg',halo,{'symbol-placement':'line','text-field':['get','n'],'text-font':FT,'text-size':z(13,11,18,16),'symbol-spacing':320,'text-max-angle':32},{minzoom:13,filter:['all',['!=',['get','n'],''],['step',['zoom'],['<=',['get','c'],3],14.3,['<=',['get','c'],5]]]});
+ if(vt){const vl=(id,sl,paint,layout,o)=>L.push({id,type:'symbol',source:'nl','source-layer':sl,paint,layout,...o});
+  vl('vt-water','water_name',{'text-color':c.wt,'text-halo-color':c.water,'text-halo-width':1},{'text-field':['get','name'],'text-font':FT,'text-size':12.5,'text-max-width':7},{minzoom:8,filter:['==',['geometry-type'],'Point']});
+  vl('vt-rivier','waterway',{'text-color':c.wt,'text-halo-color':c.water,'text-halo-width':1},{'symbol-placement':'line','text-field':['get','name'],'text-font':FT,'text-size':12,'symbol-spacing':400},{minzoom:9.5,filter:['match',['get','class'],['river','canal'],true,false]});
+  vl('vt-straat','transportation_name',halo,{'symbol-placement':'line','text-field':['get','name'],'text-font':FT,'text-size':z(12,11,18,16),'symbol-spacing':320,'text-max-angle':32},{minzoom:12.5,filter:['match',['get','class'],['motorway','trunk','ferry','rail','transit'],false,true]});
+  vl('vt-nummer','transportation_name',{...halo,'text-halo-width':2.5},{'symbol-placement':'line','text-rotation-alignment':'viewport','text-field':['case',['in',';',['get','ref']],['slice',['get','ref'],0,['index-of',';',['get','ref']]],['get','ref']],'text-font':FB,'text-size':11.5,'symbol-spacing':340,'text-padding':12},{minzoom:7.6,filter:['all',['has','ref'],['match',['get','class'],['motorway'],true,['trunk'],['>=',['zoom'],9],['primary','secondary'],['>=',['zoom'],10.5],false]]});
+  vl('vt-wijk','place',{...halo,'text-opacity':.8},{'text-field':['get','name'],'text-font':FT,'text-size':12,'text-max-width':8,'symbol-sort-key':['coalesce',['get','rank'],99]},{minzoom:11.5,filter:['match',['get','class'],['suburb','quarter','neighbourhood','hamlet'],true,false]});
+  vl('vt-dorp','place',halo,{'text-field':['get','name'],'text-font':FB,'text-size':12.5,'text-max-width':8,'symbol-sort-key':['coalesce',['get','rank'],99]},{minzoom:9.8,filter:['==',['get','class'],'village']});
+ }else add('t-snel','symbol','snel',{...halo,'text-halo-width':2.5},{'symbol-placement':'line','text-rotation-alignment':'viewport','text-field':['get','r'],'text-font':FB,'text-size':11.5,'symbol-spacing':340,'text-padding':12},{minzoom:7.6});
+ add('t-park','symbol','apark',{'text-color':c.gt,'text-halo-color':c.halo,'text-halo-width':1.2},{'text-field':['get','n'],'text-font':FT,'text-size':12,'text-max-width':7},{minzoom:13});
+ add('t-station','symbol','astation',halo,{'text-field':['get','n'],'text-font':FB,'text-size':12},{minzoom:13});
+ add('t-wijk','symbol','aplaats',{...halo,'text-opacity':.85},{'text-field':['get','n'],'text-font':FB,'text-size':12.5,'text-max-width':8},{minzoom:11.3,filter:['>',['get','k'],0]});
+ add('t-stad','symbol','steden',halo,{'text-field':['get','n'],'text-font':FB,'text-size':['interpolate',['linear'],['zoom'],6,['case',['>',['get','p'],250000],14,11.5],11,['case',['>',['get','p'],90000],19,13.5]],'symbol-sort-key':['get','i'],'text-padding':4,'text-variable-anchor':['top','bottom','left','right'],'text-radial-offset':.7,'text-max-width':8},{filter:['>=',['get','p'],['step',['zoom'],90000,7,60000,8,25000,9,9000,10,4000]]});
+ return{version:8,sources:Object.assign(vt?{nl:{type:'vector',tiles:['nl://{z}/{x}/{y}'],minzoom:0,maxzoom:13,bounds:[2.936,50.747,7.2305,54.018]}}:{},Object.fromEntries(Object.entries(src).map(([n,data])=>[n,{type:'geojson',data,tolerance:n==='huis'||n==='aweg'?.2:.375}]))),layers:L}
+}
+let vt=false;const packs={};let have=new Set();
+// Een pakket is een index plus gezipte kaarttegels van OpenStreetMap.
+const pack=k=>packs[k]||(packs[k]=fetch('kaart/'+k+'.bin').then(r=>{if(!r.ok)throw Error(k);return r.arrayBuffer()}).then(b=>{const n=new DataView(b).getUint32(0,true);return{h:JSON.parse(new TextDecoder().decode(new Uint8Array(b,4,n))),b,o:4+n}}).catch(e=>{delete packs[k];throw e}));
+async function tile({url}){const[z,x,y]=url.slice(5).split('/').map(Number),k=z<9?'n0':z<12?`m-${x>>z-8}-${y>>z-8}`:`d-${x>>z-10}-${y>>z-10}`;
+ if(k!=='n0'&&!have.has(k))return{data:new ArrayBuffer(0)};
+ const p=await pack(k),e=p.h.t[z+'/'+x+'/'+y];if(!e)return{data:new ArrayBuffer(0)};
+ return{data:await new Response(new Blob([new Uint8Array(p.b,p.o+e[0],e[1])]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer()}}
+function put(n,d){src[n]=d;const s=map&&map.getSource(n);if(s)s.setData(d)}
+
+/* ---------- lijst, filters en tekens ---------- */
+let vis=[],shown=[],onder=false;
+// Knop onderin: naar de lijst, of terug naar de filters als de lijst al in beeld is
+const lijstK=()=>{$('#nl').firstChild.textContent=onder?'Terug naar de filters':`Lijst: ${vis.length} ${vis.length===1?'project':'projecten'}`;$('#nl').classList.toggle('op',onder)};
+const kijk=()=>{const o=$('.zk').getBoundingClientRect().bottom<0;if(o!==onder){onder=o;lijstK()}};addEventListener('scroll',kijk,{capture:true,passive:true});
+$('#nl').onclick=()=>{$(onder?'#kop':'#list').scrollIntoView({block:'start'});kijk()};
+const lineF=d=>({type:'Feature',properties:{i:d.i,b:cls(d.b),...(d.g?{g:1}:{}),...(d.t==='ov'?{o:1}:{})},geometry:{type:'MultiLineString',coordinates:d.l}});
+function draw(){
+ const q=$('#zoek').value.trim().toLowerCase(),pr=$('#prov').value,so=$('#soort').value;
+ const R0=+$('#straal').value,base=DATA.filter(d=>(hier?d.km<=R0:!d.a||lok.has(d.a)||q)&&(!typ||d.t===typ)&&(!pr||d.p.split(', ').includes(pr))&&(!so||d.k===so)&&(!q||(d.r+' '+d.n+' '+d.x+' '+d.p+(d.a?' '+d.a:'')).toLowerCase().includes(q)));
+ document.querySelectorAll('#leg button').forEach(b=>{b.setAttribute('aria-pressed',on.has(b.dataset.b));b.querySelector('b').textContent=base.filter(d=>d.b===b.dataset.b).length;b.querySelector('.mk').classList.toggle('ov',typ==='ov')});
+ vis=base.filter(d=>on.has(d.b)).sort((a,b)=>hier?a.km-b.km:STAD.indexOf(b.a)-STAD.indexOf(a.a)||a.o-b.o||(a.y||'').replace('>','').localeCompare((b.y||'').replace('>',''))||(a.t<b.t?1:a.t>b.t?-1:0)||a.i-b.i);
+ shown=hier?vis:vis.filter(d=>!d.a||lok.has(d.a));
+ wfilter(q,R0);
+ const li=d=>`<li><button type="button" data-i="${d.i}"${cur===d?' aria-current="true"':''}>${mk(d)}<span><strong>${title(d)}</strong><small>${hier?afst(d.km)+' · ':''}Start: ${esc(d.s)}</small></span></button></li>`,R=vis.filter(d=>!d.a),kop=t=>`<li class="hd">${t}</li>`,
+  LA=STAD.map(s=>[s,vis.filter(d=>d.a===s)]).filter(x=>x[1].length);
+ $('#list').innerHTML=hier?(vis.length?kop(`${vis.length} ${vis.length===1?'project':'projecten'} binnen ${R0} km, dichtstbij eerst${WV.length?`<button type="button" class="spring" data-spring="1">Naar wegwerk (${WV.length})</button>`:''}`)+vis.map(li).join(''):`<li class="none">Geen projecten binnen ${R0} km met deze filters. Kies een grotere afstand.</li>`)+wlijst(R0)
+  :(vis.length?LA.map(([s,l])=>kop('Lokaal in '+s)+l.map(li).join('')).join('')+(LA.length&&R.length?kop('Rijk en regio'):'')+R.map(li).join(''):'<li class="none">Geen projecten met deze filters. Zet een startperiode aan of maak het zoekveld leeg.</li>')+(q.length>2?wlijst(0):'');
+ lijstK();
+ if(hier){const r=$('#nbr');r.hidden=false;r.textContent=`Bekijk ${vis.length} ${vis.length===1?'project':'projecten'}${WV.length?` en ${WV.length} keer wegwerk`:''}`}
+ if(!map)return;
+ const s=new Set(shown);if(cur&&!s.has(cur))close();
+ DATA.forEach(d=>{const v=s.has(d);if(v&&!d.on){d.m.addTo(map);d.on=true}else if(!v&&d.on){d.m.remove();d.on=false}});
+ put('lijn',fc(shown.filter(d=>d.l&&!d.a).map(lineF)));put('lokaal',fc(shown.filter(d=>d.l&&d.a).map(lineF)));spread()}
+// Duwt overlappende tekens uit elkaar. Een dun lijntje wijst naar de echte plek.
+function spread(){
+ const zz=map.getZoom(),sm=zz<(small()?7.2:6),md=!sm&&zz<8.2;$('#map').classList.toggle('sm',sm);$('#map').classList.toggle('md',md);
+ const min=sm?14:md?21:30,P=shown.map(d=>{const p=map.project(d.c);return{d,x:p.x,y:p.y,ox:p.x,oy:p.y}});
+ for(let k=0;k<140;k++){let mv=false;
+  for(let i=0;i<P.length;i++)for(let j=i+1;j<P.length;j++){const a=P[i],b=P[j];let dx=b.x-a.x,dy=b.y-a.y;if(Math.abs(dx)>min||Math.abs(dy)>min)continue;let r=Math.hypot(dx,dy);if(r<min){if(r<.5){dx=Math.cos(i*2.4+j);dy=Math.sin(i*2.4+j);r=1}const m=(min-Math.min(r,min))/2+.3;a.x-=dx/r*m;a.y-=dy/r*m;b.x+=dx/r*m;b.y+=dy/r*m;mv=true}}
+  if(!mv)break}
+ const F=[];
+ P.forEach(p=>{const o=[p.x-p.ox,p.y-p.oy];p.d.off=o;p.d.m.setOffset(o);if(Math.hypot(...o)>15){const e=map.unproject([p.x,p.y]);F.push({type:'Feature',properties:{},geometry:{type:'LineString',coordinates:[p.d.c,[e.lng,e.lat]]}},{type:'Feature',properties:{},geometry:{type:'Point',coordinates:p.d.c}})}});
+ put('lead',fc(F));if(pop&&cur)pop.setOffset([cur.off[0],cur.off[1]-14])}
+let pop=null;
+function mark(d,v){if(!d)return;const e=d.el.firstChild;e.classList.toggle('on',v);d.el.style.zIndex=v?9:'';document.querySelectorAll('#list button').forEach(b=>{if(+b.dataset.i===d.i)v?b.setAttribute('aria-current','true'):b.removeAttribute('aria-current')})}
+function close(){const p=pop;pop=null;mark(cur,false);cur=null;if(p)p.remove()}
+function open(d){close();cur=d;mark(d,true);const o=d.off||[0,0];venster(d.c,popHtml(d),[o[0],o[1]-14])}
+function venster(c,html,offset){const w=$('#map').clientWidth;
+ const p=pop=new maplibregl.Popup({maxWidth:Math.min(350,w-24)+'px',offset,anchor:'bottom',closeOnClick:true,focusAfterOpen:false}).setLngLat(c).setHTML(html).addTo(map);
+ p.getElement().querySelector('.maplibregl-popup-close-button').setAttribute('aria-label','Sluiten');
+ p.on('close',()=>{if(pop===p){pop=null;mark(cur,false);cur=null}});
+ const r=p.getElement().getBoundingClientRect(),m=$('#map').getBoundingClientRect();let dx=0,dy=0;if(r.top<m.top+12)dy=r.top-m.top-12;if(r.left<m.left+12)dx=r.left-m.left-12;else if(r.right>m.right-12)dx=r.right-m.right+12;if(dx||dy)map.panBy([dx,dy],{duration:250})}
+$('#typ').onclick=e=>{const b=e.target.closest('button');if(!b)return;typ=b.dataset.t;$('#typ').querySelectorAll('button').forEach(x=>x.setAttribute('aria-pressed',x===b));draw()};
+$('#leg').onclick=e=>{const b=e.target.closest('button');if(!b)return;const k=b.dataset.b;if(on.size===B.length){on.clear();on.add(k)}else if(on.has(k)){on.delete(k);if(!on.size)B.forEach(x=>on.add(x[0]))}else on.add(k);draw()};
+$('#all').onclick=()=>{B.forEach(x=>on.add(x[0]));draw()};
+$('#zoek').addEventListener('input',()=>{wmax=30;if($('#zoek').value.trim().length>2)laadW()});
+$('#zoek').oninput=$('#prov').onchange=$('#soort').onchange=draw;
+
+/* ---------- In de buurt: afstand tot een gekozen plek, alles in de browser zelf ---------- */
+const afst=k=>k<.1?'hier':k<1?Math.round(k*10)*100+' m':k.toLocaleString('nl-NL',{maximumFractionDigits:k<10?1:0})+' km';
+// Kortste afstand in kilometers van plek p tot een project (punt of lijn)
+function km(d,p){const f=111.32*Math.cos(p[1]*Math.PI/180),v=c=>[(c[0]-p[0])*f,(c[1]-p[1])*110.57];let m=Math.hypot(...v(d.c));
+ for(const l of d.l||[])for(let i=1;i<l.length;i++){const a=v(l[i-1]),b=v(l[i]),x=b[0]-a[0],y=b[1]-a[1],t=Math.max(0,Math.min(1,-(a[0]*x+a[1]*y)/(x*x+y*y||1)));m=Math.min(m,Math.hypot(a[0]+t*x,a[1]+t*y))}
+ return m}
+const nbs=t=>$('#nbs').textContent=t;let hm=null;
+const vak=()=>{const r=+$('#straal').value,y=r/110.57,x=r/(111.32*Math.cos(hier.p[1]*Math.PI/180));return[[hier.p[0]-x,hier.p[1]-y],[hier.p[0]+x,hier.p[1]+y]]};
+function cirkel(){const[a,b]=vak(),X=(b[0]-a[0])/2,Y=(b[1]-a[1])/2,r=[];for(let i=0;i<=72;i++){const h=i*Math.PI/36;r.push([hier.p[0]+X*Math.cos(h),hier.p[1]+Y*Math.sin(h)])}put('hier',fc([{type:'Feature',properties:{},geometry:{type:'Polygon',coordinates:[r]}}]))}
+function toon(){if(!hier)return;close();if(!map)laadW();if(map){wlaag();cirkel();if(!hm){const e=document.createElement('div');e.className='hier';hm=new maplibregl.Marker({element:e})}hm.setLngLat(hier.p).addTo(map);go(vak(),{padding:small()?16:40});moved()}draw();$('#list').scrollTop=0}
+function kies(p,naam){if(p[0]<3.2||p[0]>7.3||p[1]<50.7||p[1]>53.7){nbs('Deze plek ligt buiten Nederland. Kies hieronder een plaats.');return}
+ hier={p};DATA.forEach(d=>d.km=km(d,p));if(WW)WW.forEach(d=>d.km=km(d,p));wmax=30;nbs('Afstand vanaf '+naam+'.');toon()}
+let vraag=0;
+function locatie(){const n=++vraag,fout=t=>{if(n===vraag)nbs(t+' Kies een plaats of gebruik het midden van de kaart.')};
+ if(!navigator.geolocation||!isSecureContext)return fout('Je locatie is hier niet beschikbaar.');
+ nbs('Je locatie opvragen. Je browser vraagt om toestemming.');
+ navigator.geolocation.getCurrentPosition(r=>{if(n===vraag){$('#plaats').value='';kies([r.coords.longitude,r.coords.latitude],'je locatie')}},e=>fout(e.code===1?'Je browser deelt je locatie niet.':'Je locatie is niet gevonden.'),{timeout:12000,maximumAge:300000})}
+function stop(){vraag++;hier=null;$('#nbp').hidden=true;$('#nbk').hidden=$('#stadb').hidden=false;$('#nbr').hidden=true;$('#plaats').value='';if(hm)hm.remove();put('hier',E);close();wlaag();if(map)moved();draw()}
+const PL=new Map(GEO.steden.map(c=>[c[0].toLowerCase(),c]));$('#plaatsen').innerHTML=[...PL.values()].map(c=>c[0]).sort((a,b)=>a.localeCompare(b,'nl')).map(n=>`<option value="${esc(n)}">`).join('');
+function plaats(vast){const q=$('#plaats').value.trim().toLowerCase();if(!q)return;const c=PL.get(q)||(vast&&[...PL.values()].find(c=>c[0].toLowerCase().startsWith(q)));if(c){vraag++;$('#plaats').value=c[0];kies([c[1],c[2]],'het midden van '+c[0])}else if(vast){nbs('Deze plaats staat niet in de lijst. Kies een grotere plaats in de buurt.')}}
+$('#nbk').onclick=()=>{$('#nbk').hidden=$('#stadb').hidden=true;$('#nbp').hidden=false;$('#nbl').focus();locatie()};
+$('#nbl').onclick=locatie;$('#nbx').onclick=()=>{stop();$('#nbk').focus()};$('#straal').onchange=toon;$('#nbr').onclick=()=>$('#list').scrollIntoView({block:'start'});
+$('#nbm').onclick=()=>{if(!map)return;vraag++;const c=map.getCenter();$('#plaats').value='';kies([c.lng,c.lat],'het midden van de kaart')};
+$('#plaats').oninput=()=>plaats(false);$('#plaats').onchange=()=>plaats(true);$('#nbf').onsubmit=e=>{e.preventDefault();plaats(true)};
+
+/* ---------- wegwerk van NDW, klaargezet door wegwerk.py ---------- */
+let GEV=[],BEH=[],wbezig=false,wfout=false;
+const dicht=d=>d.g<3,nu=()=>Date.now()/6e4;
+async function laadW(ook){if(wbezig||(WW&&!ook)||$('#wper').value==='uit')return;wbezig=true;
+ try{const r=await fetch('kaart/wegwerk.json',{cache:'no-cache'});if(!r.ok)throw 0;const o=await r.json();if(o.t!==wt){wt=o.t;GEV=o.gevolg;BEH=o.beheer;WW=o.w.map((r,j)=>({j,n:r[0],k:r[1],g:r[2],c:r[3],b:BEH[r[4]],per:r[5],np:r[6],z:r[7],l:r[8]||null}));if(hier)WW.forEach(d=>d.km=km(d,hier.p));wsl=''}wfout=false}
+ catch(e){if(!WW)wfout=true}
+ wbezig=false;draw()}
+// Eerste tijdvak dat nog niet voorbij is. Einde 0 betekent: geen einddatum bekend.
+const vak1=d=>d.per.find(p=>!p[1]||p[1]>nu());
+function wfilter(q,R0){const per=$('#wper').value,al=$('#wdicht').checked,t=nu(),tot=per==='nu'?t:t+per*1440;
+ WV=!WW||per==='uit'||typ==='ov'?[]:WW.filter(d=>{const p=vak1(d);return p&&p[0]<=tot&&(!al||dicht(d))&&(!hier||d.km<=R0)&&(!q||(d.n+' '+d.k+' '+d.b).toLowerCase().includes(q))});
+ if(hier)WV.sort((a,b)=>a.km-b.km);else WV.sort((a,b)=>vak1(a)[0]-vak1(b)[0]);
+ wstand();if(!map)return;const s=[wt,per,al,typ,q,hier?hier.p+'/'+R0:''].join('|');if(s===wsl)return;wsl=s;
+ const pr=d=>({j:d.j,d:dicht(d)});
+ put('ww',fc(WV.map(d=>({type:'Feature',properties:pr(d),geometry:{type:'Point',coordinates:d.c}}))));
+ put('wwl',fc(WV.filter(d=>d.l).map(d=>({type:'Feature',properties:pr(d),geometry:{type:'MultiLineString',coordinates:d.l}}))))}
+const DT=o=>new Intl.DateTimeFormat('nl-NL',{timeZone:'Europe/Amsterdam',...o}),dJ=DT({day:'numeric',month:'short',year:'numeric'}),dK=DT({day:'numeric',month:'short'}),dU=DT({hour:'2-digit',minute:'2-digit'});
+const dag=m=>{const d=new Date(m*6e4);return(dJ.format(d).slice(-4)===dJ.format(new Date()).slice(-4)?dK:dJ).format(d)},uur=m=>dU.format(new Date(m*6e4));
+function wan(d,kort){const p=vak1(d);if(!p)return'voorbij';const[a,b]=p,t=nu(),e=d.np>1?d.z:b;
+ if(kort)return a<=t?(e?'nu, tot '+dag(e):'nu'):'vanaf '+dag(a);
+ const s=!b?`vanaf ${dag(a)} ${uur(a)}`:dag(a)===dag(b)?`${dag(a)}, ${uur(a)} tot ${uur(b)}`:`${dag(a)} ${uur(a)} tot ${dag(b)} ${uur(b)}`;
+ return s+(d.np>1&&d.z>b?`. Daarna vaker, tot ${dag(d.z)}`:'')}
+function wstand(){const z=map?map.getZoom():0,u=$('#wper').value==='uit',oud=nu()-wt;
+ $('#wstand').textContent=u?'':wfout?'Het wegwerk kon niet laden.':typ==='ov'?'Wegwerk staat uit bij de keuze Ov.':!hier&&z<WZ?'Zoom in om wegwerk op de kaart te zien.':!WW?'Wegwerk laden.':`Bijgewerkt op ${dag(wt)} om ${uur(wt)}.${oud>1440?' Dit is ouder dan een dag.':''}`}
+const wli=d=>`<li><button type="button" data-w="${d.j}"><span class="wd${dicht(d)?' vol':''}" aria-hidden="true"></span><span><strong>${esc(d.n)}</strong><small>${hier?afst(d.km)+' · ':''}${GEV[d.g]} · ${wan(d,1)}</small></span></button></li>`;
+function wlijst(R0){if(!WW||$('#wper').value==='uit'||typ==='ov')return'';const n=WV.length,p=R0?` binnen ${R0} km`:' gevonden';
+ return n?`<li class="hd" id="wkop" tabindex="-1">Wegwerk: ${n} ${n===1?'melding':'meldingen'}${p}</li>`+WV.slice(0,wmax).map(wli).join('')+(n>wmax?`<li><button type="button" class="meer" data-meer="1">Toon meer wegwerk</button></li>`:''):`<li class="hd">Wegwerk: geen meldingen${p}</li>`}
+const wHtml=L=>`<div class="pop k-ww"><p class="kick">${ic('kegel')}Wegwerk</p>${L.slice(0,5).map(d=>`<section><h2>${esc(d.n)}</h2><dl>${dt('kal','Wanneer')}<dd>${wan(d)}</dd>${dt('letop','Gevolg')}<dd>${GEV[d.g]}</dd>${dt('werk','Werk')}<dd>${d.k}</dd>${dt('stad','Beheerder')}<dd>${esc(d.b)}</dd>${hier?`${dt('route','Afstand')}<dd>${afst(d.km)}</dd>`:''}</dl></section>`).join('')}${L.length>5?`<p>Hier zijn nog ${L.length-5} meldingen. Zoom verder in.</p>`:''}<p><a href="https://opendata.ndw.nu/" target="_blank" rel="noopener">NDW open data</a>, ${dag(wt)} ${uur(wt)}</p></div>`;
+function openW(L,c){close();venster(c||L[0].c,wHtml(L),[0,-10])}
+const wlaag=()=>{if(map&&map.getLayer('ww'))map.setLayerZoomRange('ww',hier?0:WZ,24)};
+$('#wper').onchange=$('#wdicht').onchange=()=>{wmax=30;close();draw();if(map)moved()};
+setInterval(()=>{if(WW&&!document.hidden&&!pop)laadW(true)},9e5);
+
+const naarW=()=>{const k=$('#wkop');if(k){k.scrollIntoView({block:'start'});k.focus({preventScroll:true})}};
+
+/* ---------- Amsterdam: straten, water en huizen uit OpenStreetMap ---------- */
+const ABC='ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_',IX={};[...ABC].forEach((c,i)=>IX[c]=i);
+let O0=[4.72,52.275],SC=250000;
+function dec(s){const v=[],o=[];let n=0,sh=0;for(const c of s){const k=IX[c];n|=(k&31)<<sh;sh+=5;if(!(k&32)){v.push(n&1?-(n+1>>>1):n>>>1);n=sh=0}}let x=0,y=0;for(let i=0;i<v.length;i+=2){x+=v[i];y+=v[i+1];o.push([O0[0]+x/SC,O0[1]+y/SC])}return o}
+const poly=r=>({type:'Feature',properties:{},geometry:{type:'Polygon',coordinates:r.map(dec)}}),line=(s,p)=>({type:'Feature',properties:p||{},geometry:{type:'LineString',coordinates:dec(s)}}),pt=(x,y,p)=>({type:'Feature',properties:p,geometry:{type:'Point',coordinates:[O0[0]+x/SC,O0[1]+y/SC]}});
+let busy=0;const wait=t=>{busy+=t?1:-1;const l=$('#load');if(t)l.textContent=t;l.hidden=!busy};
+async function get(f,t){wait(t);try{const r=await fetch('kaart/'+f);if(!r.ok)throw 0;return await r.json()}catch(e){return null}finally{wait()}}
+let aS=0,hS=0;
+async function amsterdam(){if(aS)return;aS=1;const b=await get('amsterdam.json','Straten van Amsterdam laden');if(!b){aS=0;return}
+ O0=b.o;SC=b.s;const[x,y,X,Y]=b.bbox;
+ put('aland',fc([{type:'Feature',properties:{},geometry:{type:'Polygon',coordinates:[[[x,y],[X,y],[X,Y],[x,Y],[x,y]]]}}]));
+ put('aveld',fc(b.field.map(poly)));put('agroen',fc(b.green.map(poly)));put('awater',fc(b.water.map(r=>{const f=poly(r);let s=0;const q=f.geometry.coordinates[0];for(let i=1;i<q.length;i++)s+=(q[i-1][0]-4.9)*(q[i][1]-52.3)-(q[i][0]-4.9)*(q[i-1][1]-52.3);f.properties.a=Math.abs(s)/2*7.5e5*10;return f})));
+ put('aweg',fc(b.roads.map(r=>line(r[3],{c:r[0],n:b.names[r[2]]}))));put('aspoor',fc(b.rail.map(s=>line(s))));put('agracht',fc(b.canals.map(r=>line(r[1],{n:r[0]}))));
+ put('aplaats',fc(b.places.map(p=>pt(p[2],p[3],{n:p[0],k:p[1]}))));put('astation',fc(b.stations.map(p=>pt(p[2],p[3],{n:p[0]}))));put('apark',fc(b.parks.map(p=>pt(p[1],p[2],{n:p[0]}))))}
+async function huizen(){if(hS)return;hS=1;const b=await get('gebouwen.json','Gebouwen laden');if(!b){hS=0;return}put('huis',fc(Object.values(b).flat().map(poly)))}
+
+/* ---------- start ---------- */
+const NL=[[3.3,50.72],[7.25,53.58]],inS=s=>{const b=map.getBounds(),x=STEDEN[s].box;return b.getWest()<x[2]&&b.getEast()>x[0]&&b.getSouth()<x[3]&&b.getNorth()>x[1]};
+$('#stad').innerHTML=STAD.map(s=>`<button type="button" data-s="${s}" aria-pressed="false">${s}</button>`).join('');
+const home=()=>map.fitBounds(NL,{padding:6,animate:false});
+const go=(b,o)=>map.fitBounds(b,{padding:small()?40:90,animate:false,...o});
+function moved(){if(hier||map.getZoom()>=WZ)laadW();wstand();const z=map.getZoom(),a=inS('Amsterdam'),l=z>=LZ?STAD.filter(inS):[],m=map.getCenter();
+ // Een stadsknop is ingedrukt als het midden van de kaart in die stad ligt
+ document.querySelectorAll('#stad button').forEach(b=>{const x=STEDEN[b.dataset.s].box;b.setAttribute('aria-pressed',z>=LZ&&m.lng>x[0]&&m.lng<x[2]&&m.lat>x[1]&&m.lat<x[3])});
+ if(a&&z>=(vt?12.3:9.3))amsterdam();if(a&&z>=13.3)huizen();if(l.join()!==[...lok].join()){lok=new Set(l);draw()}}
+async function start(){
+ if(!window.maplibregl){$('#load').hidden=false;$('#load').textContent='De kaart kon niet laden. De lijst werkt wel.';draw();return}
+ draw();wait('Kaart laden');try{const p=await pack('n0');have=new Set(p.h.p);maplibregl.addProtocol('nl',tile);vt=true}catch(e){vt=false}wait();
+ try{map=new maplibregl.Map({container:'map',style:style(),bounds:NL,fitBoundsOptions:{padding:6},minZoom:5,maxZoom:18,maxBounds:[[.4,49.7],[10.1,54.7]],attributionControl:false,dragRotate:false,pitchWithRotate:false,touchPitch:false,fadeDuration:120})}
+ catch(e){map=null;$('#load').hidden=false;$('#load').textContent='Deze browser kan de kaart niet tekenen. De lijst werkt wel.';draw();return}
+ map.touchZoomRotate.disableRotation();map.keyboard.disableRotation();window.kaart=map;
+ map.getCanvas().setAttribute('aria-label','Kaart met verkeersprojecten');
+ DATA.forEach(d=>{const el=d.el=document.createElement('div');el.innerHTML=mk(d);el.tabIndex=0;el.setAttribute('role','button');el.setAttribute('aria-label',(d.r?d.r+' ':'')+d.n);
+  d.m=new maplibregl.Marker({element:el}).setLngLat(d.c);el.setAttribute('aria-label',(d.r?d.r+' ':'')+d.n);
+  el.onclick=e=>{e.stopPropagation();$('#tip').hidden=true;open(d)};el.onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();e.stopPropagation();open(d)}};
+  el.onmouseenter=()=>{const t=$('#tip'),m=$('#mapw').getBoundingClientRect(),r=el.getBoundingClientRect();t.textContent=(d.r?d.r+' ':'')+d.n;t.hidden=false;t.style.left=Math.max(4,Math.min(m.width-t.offsetWidth-4,r.left-m.left+r.width/2-t.offsetWidth/2))+'px';t.style.top=Math.max(4,r.top-m.top-t.offsetHeight-5)+'px'};el.onmouseleave=()=>$('#tip').hidden=true});
+ map.on('zoomend',()=>{moved();spread()});map.on('moveend',moved);map.on('movestart',()=>$('#tip').hidden=true);
+ const PL_=['lijn','lijng','lokaal','lokaalg',...OVB.flatMap(b=>['lijnt-'+b,'lokaalt-'+b])];
+ for(const l of PL_){map.on('mouseenter',l,()=>map.getCanvas().style.cursor='pointer');map.on('mouseleave',l,()=>map.getCanvas().style.cursor='')}
+ // Klik op een lijn of wegwerk: ruim gebied, zodat het ook met een vinger lukt. Een project op dezelfde plek gaat voor.
+ map.on('click',e=>{const{x,y}=e.point,s=small()?9:4,h=map.queryRenderedFeatures([[x-s,y-s],[x+s,y+s]],{layers:PL_});if(h.length){const d=DATA[h[0].properties.i];setTimeout(()=>open(d));return}
+  if(!WW)return;const r=small()?11:6,f=map.queryRenderedFeatures([[x-r,y-r],[x+r,y+r]],{layers:['ww','wwl']});if(!f.length)return;
+  const v=d=>{const p=map.project(d.c);return Math.hypot(p.x-x,p.y-y)},P=f.filter(q=>q.layer.id==='ww'),L=[...new Set((P.length?P:f).map(q=>q.properties.j))].map(j=>WW[j]).sort((a,b)=>v(a)-v(b));setTimeout(()=>openW(L,P.length?L[0].c:e.lngLat))});
+ for(const l of['ww','wwl']){map.on('mouseenter',l,()=>map.getCanvas().style.cursor='pointer');map.on('mouseleave',l,()=>map.getCanvas().style.cursor='')}
+ map.on('style.load',()=>{for(const n in src)if(n!=='steden'&&src[n]!==E)map.getSource(n).setData(src[n])});
+ $('#zi').onclick=()=>map.zoomIn();$('#zo').onclick=()=>map.zoomOut();
+ $('#stad').onclick=e=>{const b=e.target.closest('button');if(!b)return;if(small())$('#mapw').scrollIntoView({block:'start'});if(hier)stop();close();
+  if(b.getAttribute('aria-pressed')==='true')return home();
+  const[x,y,X,Y]=STEDEN[b.dataset.s].beeld;go([[x,y],[X,Y]],{padding:4});if(map.getZoom()<LZ)map.jumpTo({center:[(x+X)/2,(y+Y)/2],zoom:LZ+.2});moved()};
+ $('#list').onclick=e=>{const b=e.target.closest('button');if(!b)return;if(b.dataset.spring){naarW();return}
+  if(b.dataset.meer){const n=document.querySelectorAll('#list [data-w]').length;wmax+=30;draw();document.querySelectorAll('#list [data-w]')[n]?.focus();return}
+  const w=b.dataset.w!==undefined,d=w?WW[b.dataset.w]:DATA[b.dataset.i];if(small())$('#mapw').scrollIntoView({block:'start'});close();
+  if(d.l){const p=d.l.flat(),x=p.map(c=>c[0]),y=p.map(c=>c[1]);go([[Math.min(...x),Math.min(...y)],[Math.max(...x),Math.max(...y)]],{maxZoom:w?15.5:d.a?14.5:11.5})}else map.jumpTo({center:d.c,zoom:w?15.5:d.a?14.5:11});
+  moved();w?openW([d]):open(d)};
+ const re=()=>map.setStyle(style(),{diff:false});mq.addEventListener('change',re);new MutationObserver(re).observe(document.documentElement,{attributes:true,attributeFilter:['data-theme']});
+ let w=innerWidth;addEventListener('resize',()=>{if(innerWidth!==w){w=innerWidth;map.resize();if(!cur&&map.getZoom()<8)home()}});
+ draw();moved();
+ if(!vt){get('water.json','Kaart laden').then(g=>g&&put('water',g));get('snelwegen.json','Kaart laden').then(g=>g&&put('snel',g))}}
+// Ruimt op wat een eerdere proefversie met meldingen in de browser bewaarde
+try{localStorage.removeItem('meldingen')}catch(e){}
+start();

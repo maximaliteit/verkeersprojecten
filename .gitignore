@@ -1,0 +1,7 @@
+__pycache__/
+.DS_Store
+*.pmtiles
+# Worden bij elke publicatie opnieuw gemaakt
+site/index.html
+site/kaart/wegwerk.json
+.claude/settings.local.json

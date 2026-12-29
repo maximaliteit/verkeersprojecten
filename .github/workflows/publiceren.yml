@@ -1,0 +1,45 @@
+# Bouwt de site en zet hem op GitHub Pages: na elke wijziging op main en elk uur, voor vers wegwerk van NDW.
+name: Site publiceren
+on:
+  push:
+    branches: [main]
+  schedule:
+    - cron: '23 * * * *'
+  workflow_dispatch:
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+concurrency:
+  group: pages
+  cancel-in-progress: false
+jobs:
+  publiceren:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    environment:
+      name: github-pages
+      url: ${{ steps.pages.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: '3.12'
+          cache: pip
+      - run: pip install -r requirements.txt
+      - name: Wegwerk ophalen bij NDW
+        # Lukt het ophalen niet, dan houden we het wegwerk dat nu online staat.
+        run: |
+          python3 wegwerk.py && exit 0
+          SITE="https://${GITHUB_REPOSITORY_OWNER}.github.io/${GITHUB_REPOSITORY#*/}"
+          echo "::warning::Wegwerk ophalen is mislukt, het vorige bestand blijft online."
+          curl -fsSL --max-time 60 -o oud.json "$SITE/kaart/wegwerk.json" && python3 -m json.tool oud.json /dev/null && mv oud.json site/kaart/wegwerk.json || echo "::warning::Er is nog geen vorig bestand."
+      - name: Site bouwen
+        run: |
+          python3 bouw.py
+          test -s site/index.html
+      - uses: actions/upload-pages-artifact@v5
+        with:
+          path: site
+      - id: pages
+        uses: actions/deploy-pages@v5
