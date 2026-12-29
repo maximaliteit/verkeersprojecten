@@ -1,7 +1,7 @@
 # Haalt actueel en gepland wegwerk op bij NDW (open data) en schrijft site/kaart/wegwerk.json.
 # Draaien: python3 wegwerk.py            (heeft alleen Python zelf nodig, geen extra pakketten)
 # Vrije tekst uit de meldingen nemen we niet over: daar staan soms namen, telefoonnummers en huisadressen in.
-import gzip,json,math,os,re,sys,tempfile,time,urllib.request
+import gzip,hashlib,json,math,os,re,sys,tempfile,time,urllib.request
 import xml.etree.ElementTree as ET
 from datetime import datetime,timedelta,timezone
 URL='https://opendata.ndw.nu/planningsfeed_wegwerkzaamheden_en_evenementen.xml.gz'
@@ -140,8 +140,9 @@ def regel(e,w,recs,n0,n1,wn,beh,tel):
     srt=SOORT.get(kort) or next((ONDERWERP[v] for v in alle(w,'subjectTypeOfWorks','roadMaintenanceType') if v in ONDERWERP),ANDERS)
     n=titel(bron,(com.get('internalNote') or [''])[0],kort,beheer,x,y,wn,' '.join(com.get('warning',[])+com.get('other',[])))
     r=[n,srt,g,[round(x,5),round(y,5)],beh.index(beheer),per[:4],len(per),max(p[1] for p in per) if all(p[1] for p in per) else 0]
-    if lijnen:r.append(lijnen[:12])
-    return r
+    # Vast kenmerk (verkort nummer van NDW) en het moment van invoeren, voor de RSS-feeds
+    m=[tijd(v) for v in alle(w,'situationRecordCreationTime') if v]
+    return r+[lijnen[:12] or 0,hashlib.sha1((e.get('id') or n+str(r[3])).encode()).hexdigest()[:10],min(m) if m else n0]
 def ververs(stil=False):
     nu=datetime.now(timezone.utc);begin=time.time()
     with tempfile.TemporaryDirectory() as d:

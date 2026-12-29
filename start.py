@@ -1,7 +1,7 @@
 # Start de site op http://localhost:8000 en ververst elk uur het wegwerk van NDW.
 # Draaien: python3 start.py [poort]
 import functools,http.server,os,sys,threading,time
-import wegwerk
+import rss,wegwerk
 class Site(http.server.SimpleHTTPRequestHandler):
     def end_headers(s):s.send_header('Cache-Control','no-cache');super().end_headers()
     def log_message(s,*a):pass
@@ -10,7 +10,7 @@ def bijhouden():
         try:oud=time.time()-os.path.getmtime(wegwerk.UIT)
         except OSError:oud=9e9
         if oud>3600:
-            try:print('Wegwerk ververst:',wegwerk.ververs(stil=True),'meldingen',flush=True)
+            try:print('Wegwerk ververst:',wegwerk.ververs(stil=True),'meldingen',flush=True);rss.maak(stil=True)
             except Exception as e:print('Wegwerk ophalen is mislukt, ik probeer het over 10 minuten opnieuw:',e,flush=True)
         time.sleep(600)
 if __name__=='__main__':

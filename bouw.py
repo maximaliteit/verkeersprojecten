@@ -223,6 +223,8 @@ for c in std:
 std.append(['Den Haag',4.300,52.078,550000]);std.sort(key=lambda c:-c[3])
 G=dict(wbuiten=json.load(open('geo/wbuiten.json')),water=json.load(open('geo/water_lo.json')),grens=adm['grens'],buiten=adm['buiten'],nweg=json.load(open('geo/nroads.json')),spoor=json.load(open('geo/nlrail.json')),steden=std)
 J_=lambda o:json.dumps(o,ensure_ascii=False,separators=(',',':')).replace('</','<\\/')
+# Projecten voor rss.py: alleen wat in een feed komt
+json.dump([{k:d.get(k,'') for k in('r','n','a','s','e','k','x','t','src')} for d in D],open('site/kaart/projecten.json','w'),ensure_ascii=False,separators=(',',':'))
 # Volledige HTML-pagina, zodat de map site/ op elke webserver werkt
 KOP='<!doctype html><html lang="nl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="description" content="Kaart met wegwerk en ov-projecten in Nederland: wat er nu bezig is en wat er tot na 2030 aankomt."><meta property="og:type" content="website"><meta property="og:title" content="Wegwerkradar"><meta property="og:description" content="Kaart met wegwerk en ov-projecten in Nederland: wat er nu bezig is en wat er tot na 2030 aankomt."><style>:root{color-scheme:light}body{margin:0}[hidden]{display:none!important}</style></head><body>\n'
 try:

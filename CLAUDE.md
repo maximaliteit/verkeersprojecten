@@ -7,6 +7,7 @@ Statische website met een interactieve kaart (MapLibre GL JS 5.24.0) van grote w
 pip install -r requirements.txt
 python3 bouw.py                              # maakt site/index.html
 python3 wegwerk.py                           # haalt wegwerk op bij NDW (paar seconden)
+python3 rss.py                               # maakt de RSS-feeds in site/rss
 python3 start.py                             # open http://localhost:8000, ververst het wegwerk elk uur
 ```
 Open `site/index.html` niet rechtstreeks: de kaartbestanden laden alleen via een webserver. Pas `site/index.html` nooit met de hand aan, want `bouw.py` overschrijft hem.
@@ -14,7 +15,7 @@ Open `site/index.html` niet rechtstreeks: de kaartbestanden laden alleen via een
 ## Publiceren
 - GitHub Pages, via `.github/workflows/publiceren.yml`. Elke push naar `main` bouwt de site en zet hem online. Elk uur draait dezelfde stap voor vers wegwerk.
 - Werkwijze: wijzig, bouw, bekijk op localhost, en push naar `main` pas als de gebruiker zegt dat het online mag.
-- `site/index.html` en `site/kaart/wegwerk.json` staan niet in git, want GitHub maakt ze zelf.
+- `site/index.html`, `site/kaart/wegwerk.json`, `site/kaart/projecten.json` en `site/rss/` staan niet in git, want GitHub maakt ze zelf.
 - De code is openbaar. Zet er geen e-mailadressen, wachtwoorden of andere privégegevens in, en gebruik het noreply-adres van GitHub voor commits.
 - GitHub stopt het ophalen elk uur na 60 dagen zonder wijzigingen. Zet het dan weer aan onder Actions.
 
@@ -27,7 +28,10 @@ Open `site/index.html` niet rechtstreeks: de kaartbestanden laden alleen via een
 - `geo/straten.json`: ligging van de straten uit `lokaal.py` en `gemeenten.py`, opgehaald bij PDOK.
 - `page.html`: HTML en CSS. `app.js`: kaartstijl, filters, lijst, tekens en pop-ups.
 - `wegwerk.py`: haalt de planningsfeed van NDW op en schrijft `site/kaart/wegwerk.json` (nu en 30 dagen vooruit). Alleen standaard-Python. Bij een fout of te weinig meldingen blijft het oude bestand staan.
-- `start.py`: webserver die `wegwerk.py` elk uur aanroept.
+- `start.py`: webserver die `wegwerk.py` en `rss.py` elk uur aanroept.
+- `rss.py`: maakt een RSS-feed per gemeente (alle 342) en per A- of N-weg uit `wegwerk.json` en `projecten.json` (die `bouw.py` schrijft). Alleen standaard-Python. `SITE` bovenin is het adres van de site: pas dat aan bij een eigen domein, net als `ADRES` in `app.js`.
+- `geo/gemeenten.json`: gemeentegrenzen van CBS/Kadaster via PDOK, gemaakt door `kaartdata/gemeentegrenzen.py`. Vernieuw ze na een herindeling.
+- `site/kaart/routenet.json`: wegennet voor de routeplanner (snelweg t/m tertiaire wegen, met rijrichting) en de plaatsnamen, gemaakt uit de tegels door `kaartdata/routenet.py`. Laadt pas als iemand de routeplanner gebruikt.
 - `site/kaart/*.bin`: OpenStreetMap-tegels tot en met zoom 13. `n0` = zoom 0-8, `m-x-y` = zoom 9-11, `d-x-y` = zoom 12-13. `n0` bevat de lijst van alle pakketten.
 - `site/kaart/amsterdam.json` en `gebouwen.json`: straten, grachten en gebouwen, vanaf zoom 13.
 - `site/kaart/water.json` en `snelwegen.json`: grovere reservekaart voor als de `.bin`-bestanden niet laden.
@@ -42,6 +46,8 @@ Open `site/index.html` niet rechtstreeks: de kaartbestanden laden alleen via een
 - Deel kaart (`foto()` in `app.js`) maakt in de browser een png van het beeld, met legenda, watermerk (`NAAM`, `ADRES`), datum en naamsvermelding. De tekens zijn HTML en worden door `teken()` nagetekend: pas die aan als de stijl van `.mk` verandert. De eigen locatie en cirkel van de bezoeker staan er bewust niet op. Het deelvenster toont de huidige url. De knoppen voor LinkedIn, X, e-mail en WhatsApp zijn gewone links met die url (geen `window.open` na wachten: dat blokkeren browsers). Op een computer wordt de afbeelding daarbij gekopieerd, want die diensten nemen geen afbeelding aan via een link; telefoons hebben een aparte knop voor het deelmenu.
 - Een open pop-up staat in de url: `#project=naam` (uit wegnummer, naam en gemeente, zie `slug` in `app.js`) of `#wegwerk=lengtegraad,breedtegraad`. Hernoem je een project, dan werkt een oude link niet meer. Zet de locatie van de bezoeker nooit in de url.
 - In de buurt rekent alles uit in de browser. Stuur de locatie van de bezoeker nergens heen. Locatie werkt alleen op `localhost` en via https.
+- Werk op je route (`route()` in `app.js`) rekent alles uit in de browser. Gebruik geen externe routedienst en zet de route niet in de url of op de deelafbeelding. `langs()` bepaalt wat meetelt: een lijn moet een stuk meelopen met de route, bij Rijkswaterstaat ook in dezelfde rijrichting. Gemeentelijk werk telt niet mee op een stuk snelweg.
+- RSS: adressen van feeds en kenmerken (`guid`) mogen niet veranderen, anders krijgen volgers alles dubbel of niets meer. `slug()` in `rss.py` moet gelijk blijven aan `slug()` in `app.js`.
 - Wegwerk van NDW is paars: gevuld = weg dicht, open = andere hinder. Zichtbaar vanaf zoom `WZ` in `app.js`, bij zoeken en in In de buurt.
 - Neem uit NDW-meldingen geen vrije tekst over: daar staan soms namen, telefoonnummers en huisadressen in. Alleen de straat, vaste categorieën, datums en de wegbeheerder.
 - Weglijnen zijn effen. Ov-lijnen zijn een spoorlijn: streepjes in de kleur van het tijdvak op een lichte tint (`PT` in `app.js`). Schetsen hebben geen donkere rand.

@@ -4,4 +4,6 @@ __pycache__/
 # Worden bij elke publicatie opnieuw gemaakt
 site/index.html
 site/kaart/wegwerk.json
+site/kaart/projecten.json
+site/rss/
 .claude/settings.local.json
