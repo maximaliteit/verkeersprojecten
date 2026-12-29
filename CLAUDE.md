@@ -1,6 +1,6 @@
 # Wegwerkradar
 
-Statische website met een interactieve kaart (MapLibre GL JS 5.24.0) van grote weg- en ov-projecten in Nederland en lokale werkzaamheden in Amsterdam, Rotterdam, Den Haag en Utrecht. Schrijf teksten op de site in het Nederlands.
+Statische website met een interactieve kaart (MapLibre GL JS 5.24.0) van grote weg- en ov-projecten in Nederland en lokale werkzaamheden in ruim 90 gemeenten. Schrijf teksten op de site in het Nederlands.
 
 ## Bouwen en bekijken
 ```
@@ -22,8 +22,9 @@ Open `site/index.html` niet rechtstreeks: de kaartbestanden laden alleen via een
 - `projecten.py`: landelijke projecten. `a(...)` is een wegproject, `o(...)` een ov-project, `pz(...)` een gepauzeerd wegproject. Punten zijn (lengtegraad, breedtegraad). `'straight'` voor de punten betekent: teken een schets, volg geen weg of spoor.
   `rw`, `pv` en `sp` zijn korte vormen voor Rijkswaterstaat, provincies en ProRail.
 - `lokaal.py`: projecten van Rotterdam (`rd`), Den Haag (`dh`) en Utrecht (`ut`). Bovenaan staat hoe je een plek opschrijft. Draai `python3 kaartdata/straten.py` als je een nieuwe straat gebruikt.
+- `gemeenten.py`: projecten van de andere gemeenten. `gm(gemeente, provincie)` begint een gemeente, `g(...)` zet er een project in met de hele bronlink. `'Straat@Plaats'` is een straat in een ander dorp, `'~Buurt'` het midden van een buurt. Draai `python3 kaartdata/straten.py` na een nieuwe straat.
 - `bouw.py`: legt projecten op wegen en spoor, bepaalt de kleurgroep, bevat de 22 Amsterdamse projecten (`am(...)`) en de lijst `STEDEN`, en schrijft de pagina. `ver van spoor` in de uitvoer betekent: controleer die plek.
-- `geo/straten.json`: ligging van de straten uit `lokaal.py`, opgehaald bij PDOK.
+- `geo/straten.json`: ligging van de straten uit `lokaal.py` en `gemeenten.py`, opgehaald bij PDOK.
 - `page.html`: HTML en CSS. `app.js`: kaartstijl, filters, lijst, tekens en pop-ups.
 - `wegwerk.py`: haalt de planningsfeed van NDW op en schrijft `site/kaart/wegwerk.json` (nu en 30 dagen vooruit). Alleen standaard-Python. Bij een fout of te weinig meldingen blijft het oude bestand staan.
 - `start.py`: webserver die `wegwerk.py` elk uur aanroept.
@@ -35,6 +36,9 @@ Open `site/index.html` niet rechtstreeks: de kaartbestanden laden alleen via een
 ## Afspraken met de gebruiker
 - Kleur = jaar waarin het werk start: groen al bezig, geel t/m 2030, oranje 2031 t/m 2034, rood 2035 of later, grijs onbekend, wit gepauzeerd. Rood is nu leeg.
 - Lokale projecten zijn pas zichtbaar na inzoomen op de stad (`LZ` in `app.js`, `STEDEN` in `bouw.py`), of als ze binnen de afstand van In de buurt vallen.
+- Knoppen per gemeente: eerst de tien grootste (`GROOT` in `bouw.py`), de rest staat in een lijst die uitklapt en scrolt. Het gebied per gemeente volgt uit de projecten zelf; alleen de vier grote steden hebben een vast gebied (`VAST`).
+- De zoekbalk staat linksboven op de kaart en toont plaatsen en projecten. Hij filtert ook de kaart en de lijst.
+- Afspelen per jaar (`jaar`, `J0` en `J1` in `app.js`) gebruikt `j=[begin,eind]` uit `bouw.py`. Eind 0 betekent onbekend: het teken wordt dan na het startjaar vaag. Projecten zonder startjaar en gepauzeerde projecten doen niet mee. Lokale projecten zijn stippen zolang je niet bent ingezoomd.
 - In de buurt rekent alles uit in de browser. Stuur de locatie van de bezoeker nergens heen. Locatie werkt alleen op `localhost` en via https.
 - Wegwerk van NDW is paars: gevuld = weg dicht, open = andere hinder. Zichtbaar vanaf zoom `WZ` in `app.js`, bij zoeken en in In de buurt.
 - Neem uit NDW-meldingen geen vrije tekst over: daar staan soms namen, telefoonnummers en huisadressen in. Alleen de straat, vaste categorieën, datums en de wegbeheerder.
@@ -45,14 +49,16 @@ Open `site/index.html` niet rechtstreeks: de kaartbestanden laden alleen via een
 ## Bekende beperkingen
 - Stand: 29 december 2026. Alleen het wegwerk ververst zichzelf, en alleen zolang `start.py` draait. Online doet GitHub dat elk uur. Dat moet op de server, want NDW staat ophalen vanuit de browser niet toe (geen CORS).
 - Het kabinet verwerkt de keuzes van oktober 2026 in de Voorjaarsnota van 2027. Controleer de startjaren daarna opnieuw.
-- Provinciale projecten zijn onvolledig, vooral in Zeeland, Drenthe, Friesland, Flevoland en Utrecht. Van de gemeenten staan alleen de vier grote steden erop, met een selectie van het grotere werk.
-- Een stad toevoegen: zet hem in `STEDEN`, en in `SITE` en `PROV` in `lokaal.py`. De knoppen en lijstkoppen volgen vanzelf. Pas wel de teksten in `page.html` aan. Gebouwen en grachten zijn er alleen voor Amsterdam.
+- Provinciale projecten zijn onvolledig, vooral in Zeeland, Drenthe, Friesland, Flevoland en Utrecht. De lokale projecten zijn een selectie: niet elke gemeente zet haar werk online en een deel van de sites weigert automatisch ophalen.
+- Een gemeente toevoegen: zet haar in `gemeenten.py`. De knop en lijstkop volgen vanzelf. Gebouwen en grachten zijn er alleen voor Amsterdam.
 - Tegenstrijdige bronnen: Van Brienenoordbrug (hier 2028, elders 2029), Paul Krugerlaan en Uilebomen in Den Haag.
 - NDW bevat geen werk aan het spoor. Grote projecten kunnen ook als wegwerk verschijnen. Bij Rijkswaterstaat leidt `wegwerk.py` het wegnummer af uit de ligging; lukt dat niet, dan staat er alleen Rijksweg. Uitleg van het formaat: https://docs.ndw.nu
 - Het startjaar van de Merwedelijn is afgeleid, niet letterlijk uit een bron.
 
+- `gemeenten.py` is gemaakt uit websites van gemeenten en verkeersbesluiten (https://zoek.officielebekendmakingen.nl), stand december 2026. Loop de datums af en toe na.
+
 ## Bronnen van de kaartdata
-- Straten van Rotterdam, Den Haag en Utrecht: PDOK Locatieserver (Kadaster).
+- Straten van alle gemeenten buiten Amsterdam: PDOK Locatieserver (Kadaster).
 - Tegels: https://github.com/Pischleuder1/drivechronik-maps, release `nl-map-2026-12-v1` (OpenMapTiles). Zet het bestand neer als `geo/dl/nl.pmtiles` en draai `kaartdata/pack.py` en `kaartdata/lijnen.py` (extra nodig: `pmtiles`, `mapbox-vector-tile`).
 - Amsterdam: https://github.com/boraturanli/Bike-Amsterdam (`docs/data`).
 - `kaartdata/geo.py` gebruikt ook snelwegen uit https://github.com/TR02345/snelwegplanner1, water uit npm `@geo-maps/earth-waterbodies-10m`, Natural Earth en https://github.com/cartomap/nl. Die ruwe bestanden zitten niet in dit project.

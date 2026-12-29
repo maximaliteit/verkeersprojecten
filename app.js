@@ -6,6 +6,8 @@ const on=new Set(B.map(b=>b[0]));let typ='',cur=null,map=null;
 let lok=new Set(),hier=null;
 // Wegwerk van NDW: WW = alle meldingen, WV = na filters, WZ = zoom vanaf waar het op de kaart staat
 let WW=null,WV=[],wt=0,wmax=30,wsl='';const WZ=9.5;
+// jaar = jaar dat nu wordt afgespeeld, 0 = uit
+let jaar=0;const J0=2026,J1=2035,loopt=d=>d.j&&d.j[0]<=jaar&&(!d.j[1]||d.j[1]>=jaar),vaag=d=>!!jaar&&!d.j[1]&&d.j[0]<jaar;
 const LZ=small()?9.9:10.4,STAD=Object.keys(STEDEN);
 const sym=d=>d.b==='nu'?'nu':d.b==='?'?'?':d.b==='x'?'II':d.y[0]==='>'?d.y.slice(3)+'+':'’'+d.y.slice(2);
 const ic=n=>`<svg class="ic" aria-hidden="true"><use href="#i-${n}"/></svg>`,tic=t=>ic(t==='ov'?'trein':'weg');
@@ -22,7 +24,7 @@ const popHtml=d=>`<div class="pop k-${cls(d.b)}"><p class="kick">${tic(d.t)}${d.
 const mq=matchMedia('(prefers-color-scheme: dark)'),dark=()=>{const t=document.documentElement.dataset.theme;return t?t==='dark':mq.matches};
 const fc=f=>({type:'FeatureCollection',features:f}),E=fc([]);
 const src={water:GEO.water,grens:GEO.grens,buiten:GEO.buiten,nweg:GEO.nweg,spoor:GEO.spoor,snel:E,aland:E,aveld:E,agroen:E,awater:E,aweg:E,aspoor:E,agracht:E,aplaats:E,astation:E,apark:E,huis:E,hier:E,
- wbuiten:GEO.wbuiten,steden:fc(GEO.steden.map((c,i)=>({type:'Feature',properties:{n:c[0],p:c[3],i},geometry:{type:'Point',coordinates:[c[1],c[2]]}}))),lijn:E,lokaal:E,lead:E,ww:E,wwl:E};
+ wbuiten:GEO.wbuiten,steden:fc(GEO.steden.map((c,i)=>({type:'Feature',properties:{n:c[0],p:c[3],i},geometry:{type:'Point',coordinates:[c[1],c[2]]}}))),lijn:E,lokaal:E,stip:E,lead:E,ww:E,wwl:E};
 const FT=['Overpass,Segoe UI,system-ui,sans-serif'],FB=['Overpass Bold,Segoe UI Bold,system-ui,sans-serif'];
 const OVB=['x','q','rood','oranje','geel','nu'];
 function style(){
@@ -71,18 +73,20 @@ function style(){
  else add('snel','line','snel',{'line-color':c.mot,'line-width':z(5,.9,10,2.4,14,6,18,18)},rnd);
  add('hier','fill','hier',{'fill-color':k?'#6db8ec':'#0b5c94','fill-opacity':.07});
  add('hierr','line','hier',{'line-color':k?'#6db8ec':'#0b5c94','line-width':1.5,'line-dasharray':[3,2]});
- const wk=k?'#d99bea':'#7a2a90';
+ const vo=['case',['has','v'],.35,1],wk=k?'#d99bea':'#7a2a90';
  add('wwl','line','wwl',{'line-color':wk,'line-width':z(11,1.5,14,4,18,9),'line-opacity':['case',['get','d'],.85,.4]},rnd,{minzoom:11});
  for(const [s,w,o] of [['lijn',z(6,3,10,4.5,14,8),{}],['lokaal',z(10,3,14,7,18,16),{minzoom:LZ}]]){
-  add(s+'e','line',s,{'line-color':c.edge,'line-width':['interpolate',['linear'],['zoom'],...w.slice(3).map((v,j)=>j%2?v+2:v)],'line-opacity':.55},rnd,{...o,filter:['!',['has','g']]});
-  add(s,'line',s,{'line-color':pc,'line-width':w},rnd,{...o,filter:['all',['!',['has','g']],['!',['has','o']]]});
-  add(s+'g','line',s,{'line-color':pc,'line-width':w,'line-dasharray':[1.6,1]},{'line-join':'round'},{...o,filter:['all',['has','g'],['!',['has','o']]]});
+  add(s+'e','line',s,{'line-color':c.edge,'line-width':['interpolate',['linear'],['zoom'],...w.slice(3).map((v,j)=>j%2?v+2:v)],'line-opacity':['case',['has','v'],.15,.55]},rnd,{...o,filter:['!',['has','g']]});
+  add(s,'line',s,{'line-color':pc,'line-width':w,'line-opacity':vo},rnd,{...o,filter:['all',['!',['has','g']],['!',['has','o']]]});
+  add(s+'g','line',s,{'line-color':pc,'line-width':w,'line-opacity':vo,'line-dasharray':[1.6,1]},{'line-join':'round'},{...o,filter:['all',['has','g'],['!',['has','o']]]});
   // Ov als spoorlijn: lichte tint met streepjes in de volle kleur. Een schets heeft geen donkere rand.
   // Per tijdvak een eigen paar lagen: liggen er twee op hetzelfde spoor, dan ligt het project dat het eerst start bovenop.
   for(const b of OVB){const f=['all',['has','o'],['==',['get','b'],b]];
-   add(s+'t-'+b,'line',s,{'line-color':PT[b],'line-width':w},rnd,{...o,filter:f});
-   add(s+'o-'+b,'line',s,{'line-color':k&&(b==='q'||b==='x')?'#66757f':P[b],'line-width':w,'line-dasharray':[2,1.5]},{'line-join':'round'},{...o,filter:f})}}
+   add(s+'t-'+b,'line',s,{'line-color':PT[b],'line-width':w,'line-opacity':vo},rnd,{...o,filter:f});
+   add(s+'o-'+b,'line',s,{'line-color':k&&(b==='q'||b==='x')?'#66757f':P[b],'line-width':w,'line-opacity':vo,'line-dasharray':[2,1.5]},{'line-join':'round'},{...o,filter:f})}}
  add('ww','circle','ww',{'circle-radius':z(8,2.2,10,3.4,13,5.5,17,8),'circle-color':['case',['get','d'],wk,c.halo],'circle-stroke-color':['case',['get','d'],c.halo,wk],'circle-stroke-width':['interpolate',['linear'],['zoom'],8,.8,13,2]},{'circle-sort-key':['case',['get','d'],1,0]},{minzoom:hier?0:WZ});
+ // Tijdens het afspelen: lokale projecten als stip zolang je niet bent ingezoomd
+ add('stip','circle','stip',{'circle-radius':z(5,3,8,5,11,7),'circle-color':pc,'circle-opacity':['case',['has','v'],.4,1],'circle-stroke-color':c.edge,'circle-stroke-width':.8,'circle-stroke-opacity':['case',['has','v'],.3,.7]});
  add('kies','line','lijn',{'line-color':c.edge,'line-width':3,'line-gap-width':9},rnd,{filter:['==',['get','i'],-1]});
  add('lead','line','lead',{'line-color':c.txt,'line-width':1,'line-opacity':.6});
  add('leadp','circle','lead',{'circle-radius':2.5,'circle-color':c.txt},{},{filter:['==',['geometry-type'],'Point']});
@@ -115,12 +119,12 @@ function put(n,d){src[n]=d;const s=map&&map.getSource(n);if(s)s.setData(d)}
 let vis=[],shown=[],onder=false;
 // Knop onderin: naar de lijst, of terug naar de filters als de lijst al in beeld is
 const lijstK=()=>{$('#nl').firstChild.textContent=onder?'Terug naar de filters':`Lijst: ${vis.length} ${vis.length===1?'project':'projecten'}`;$('#nl').classList.toggle('op',onder)};
-const kijk=()=>{const o=$('.zk').getBoundingClientRect().bottom<0;if(o!==onder){onder=o;lijstK()}};addEventListener('scroll',kijk,{capture:true,passive:true});
+const kijk=()=>{const o=$('#ctl').getBoundingClientRect().bottom<0;if(o!==onder){onder=o;lijstK()}};addEventListener('scroll',kijk,{capture:true,passive:true});
 $('#nl').onclick=()=>{$(onder?'#kop':'#list').scrollIntoView({block:'start'});kijk()};
-const lineF=d=>({type:'Feature',properties:{i:d.i,b:cls(d.b),...(d.g?{g:1}:{}),...(d.t==='ov'?{o:1}:{})},geometry:{type:'MultiLineString',coordinates:d.l}});
+const lineF=d=>({type:'Feature',properties:{i:d.i,b:cls(d.b),...(d.g?{g:1}:{}),...(d.t==='ov'?{o:1}:{}),...(vaag(d)?{v:1}:{})},geometry:{type:'MultiLineString',coordinates:d.l}});
 function draw(){
  const q=$('#zoek').value.trim().toLowerCase(),pr=$('#prov').value,so=$('#soort').value;
- const R0=+$('#straal').value,base=DATA.filter(d=>(hier?d.km<=R0:!d.a||lok.has(d.a)||q)&&(!typ||d.t===typ)&&(!pr||d.p.split(', ').includes(pr))&&(!so||d.k===so)&&(!q||(d.r+' '+d.n+' '+d.x+' '+d.p+(d.a?' '+d.a:'')).toLowerCase().includes(q)));
+ const R0=+$('#straal').value,base=DATA.filter(d=>(hier?d.km<=R0:!d.a||lok.has(d.a)||q||jaar)&&(!jaar||loopt(d))&&(!typ||d.t===typ)&&(!pr||d.p.split(', ').includes(pr))&&(!so||d.k===so)&&(!q||(d.r+' '+d.n+' '+d.x+' '+d.p+(d.a?' '+d.a:'')).toLowerCase().includes(q)));
  document.querySelectorAll('#leg button').forEach(b=>{b.setAttribute('aria-pressed',on.has(b.dataset.b));b.querySelector('b').textContent=base.filter(d=>d.b===b.dataset.b).length;b.querySelector('.mk').classList.toggle('ov',typ==='ov')});
  vis=base.filter(d=>on.has(d.b)).sort((a,b)=>hier?a.km-b.km:STAD.indexOf(b.a)-STAD.indexOf(a.a)||a.o-b.o||(a.y||'').replace('>','').localeCompare((b.y||'').replace('>',''))||(a.t<b.t?1:a.t>b.t?-1:0)||a.i-b.i);
  shown=hier?vis:vis.filter(d=>!d.a||lok.has(d.a));
@@ -129,11 +133,12 @@ function draw(){
   LA=STAD.map(s=>[s,vis.filter(d=>d.a===s)]).filter(x=>x[1].length);
  $('#list').innerHTML=hier?(vis.length?kop(`${vis.length} ${vis.length===1?'project':'projecten'} binnen ${R0} km, dichtstbij eerst${WV.length?`<button type="button" class="spring" data-spring="1">Naar wegwerk (${WV.length})</button>`:''}`)+vis.map(li).join(''):`<li class="none">Geen projecten binnen ${R0} km met deze filters. Kies een grotere afstand.</li>`)+wlijst(R0)
   :(vis.length?LA.map(([s,l])=>kop('Lokaal in '+s)+l.map(li).join('')).join('')+(LA.length&&R.length?kop('Rijk en regio'):'')+R.map(li).join(''):'<li class="none">Geen projecten met deze filters. Zet een startperiode aan of maak het zoekveld leeg.</li>')+(q.length>2?wlijst(0):'');
- lijstK();
+ lijstK();if(jaar){const n=vis.filter(d=>d.j[0]===jaar).length;const v=vis.filter(vaag).length;$('#ts').textContent=`${vis.length-v} bezig${jaar>J0?`, waarvan ${n} nieuw`:''}${v?`. Einde onbekend: ${v}`:''}`}
  if(hier){const r=$('#nbr');r.hidden=false;r.textContent=`Bekijk ${vis.length} ${vis.length===1?'project':'projecten'}${WV.length?` en ${WV.length} keer wegwerk`:''}`}
  if(!map)return;
  const s=new Set(shown);if(cur&&!s.has(cur))close();
- DATA.forEach(d=>{const v=s.has(d);if(v&&!d.on){d.m.addTo(map);d.on=true}else if(!v&&d.on){d.m.remove();d.on=false}});
+ DATA.forEach(d=>{const v=s.has(d);if(v){const k=d.el.firstChild.classList;k.toggle('vaag',vaag(d));k.toggle('nieuw',!!jaar&&d.j[0]===jaar)}if(v&&!d.on){d.m.addTo(map);d.on=true}else if(!v&&d.on){d.m.remove();d.on=false}});
+ put('stip',jaar&&!hier?fc(vis.filter(d=>!s.has(d)).map(d=>({type:'Feature',properties:{i:d.i,b:cls(d.b),...(vaag(d)?{v:1}:{})},geometry:{type:'Point',coordinates:d.c}}))):E);
  put('lijn',fc(shown.filter(d=>d.l&&!d.a).map(lineF)));put('lokaal',fc(shown.filter(d=>d.l&&d.a).map(lineF)));spread()}
 // Duwt overlappende tekens uit elkaar. Een dun lijntje wijst naar de echte plek.
 function spread(){
@@ -153,11 +158,33 @@ function venster(c,html,offset){const w=$('#map').clientWidth;
  const p=pop=new maplibregl.Popup({maxWidth:Math.min(350,w-24)+'px',offset,anchor:'bottom',closeOnClick:true,focusAfterOpen:false}).setLngLat(c).setHTML(html).addTo(map);
  p.getElement().querySelector('.maplibregl-popup-close-button').setAttribute('aria-label','Sluiten');
  p.on('close',()=>{if(pop===p){pop=null;mark(cur,false);cur=null}});
- const r=p.getElement().getBoundingClientRect(),m=$('#map').getBoundingClientRect();let dx=0,dy=0;if(r.top<m.top+12)dy=r.top-m.top-12;if(r.left<m.left+12)dx=r.left-m.left-12;else if(r.right>m.right-12)dx=r.right-m.right+12;if(dx||dy)map.panBy([dx,dy],{duration:250})}
+ const r=p.getElement().getBoundingClientRect(),m=$('#map').getBoundingClientRect();let dx=0,dy=0;const T=small()?12:66;if(r.top<m.top+T)dy=r.top-m.top-T;if(r.left<m.left+12)dx=r.left-m.left-12;else if(r.right>m.right-12)dx=r.right-m.right+12;if(dx||dy)map.panBy([dx,dy],{duration:250})}
 $('#typ').onclick=e=>{const b=e.target.closest('button');if(!b)return;typ=b.dataset.t;$('#typ').querySelectorAll('button').forEach(x=>x.setAttribute('aria-pressed',x===b));draw()};
 $('#leg').onclick=e=>{const b=e.target.closest('button');if(!b)return;const k=b.dataset.b;if(on.size===B.length){on.clear();on.add(k)}else if(on.has(k)){on.delete(k);if(!on.size)B.forEach(x=>on.add(x[0]))}else on.add(k);draw()};
 $('#all').onclick=()=>{B.forEach(x=>on.add(x[0]));draw()};
-$('#zoek').addEventListener('input',()=>{wmax=30;if($('#zoek').value.trim().length>2)laadW()});
+$('#zoek').addEventListener('input',()=>{wmax=30;zres();if($('#zoek').value.trim().length>2)laadW()});
+// Uitkomsten onder de zoekbalk: eerst plaatsen, dan projecten
+const naam0=s=>s.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'');
+function zres(){const q=naam0($('#zoek').value.trim()),u=$('#zr');if(q.length<2){u.hidden=true;return}
+ const pl=[...new Set([...STAD,...GEO.steden.map(c=>c[0])])].filter(n=>naam0(n).replace(/^'s-/,'').startsWith(q)||naam0(n).startsWith(q)).slice(0,3),
+  pj=DATA.filter(d=>naam0(d.r+' '+d.n+' '+(d.a||'')+' '+d.x).includes(q)).sort((a,b)=>naam0(b.r+' '+b.n).includes(q)-naam0(a.r+' '+a.n).includes(q)).slice(0,12);
+ u.innerHTML=pl.map(n=>`<li><button type="button" data-p="${esc(n)}">${ic('pin')}<span><strong>${esc(n)}</strong><small>Ga naar deze plaats</small></span></button></li>`).join('')+pj.map(d=>`<li><button type="button" data-i="${d.i}">${ic(d.t==='ov'?'trein':'weg')}<span><strong>${title(d)}</strong><small>${d.a?esc(d.a)+', start':'Start'}: ${esc(d.s)}</small></span></button></li>`).join('')||'<li class="none">Geen plaats of project gevonden.</li>';
+ u.hidden=false;u.scrollTop=0}
+$('#zoek').addEventListener('focus',zres);
+$('#lb').addEventListener('keydown',e=>{const K=[...document.querySelectorAll('#zr button')],i=K.indexOf(document.activeElement);
+ if(e.key==='Escape'){$('#zr').hidden=true;$('#zoek').focus();$('#zr').hidden=true}else if($('#zr').hidden)return;
+ else if(e.key==='ArrowDown'&&K[i+1]){e.preventDefault();K[i+1].focus()}else if(e.key==='ArrowUp'&&i>=0){e.preventDefault();(K[i-1]||$('#zoek')).focus()}
+ else if(e.key==='Enter'&&i<0&&K[0]){e.preventDefault();K[0].click()}});
+document.addEventListener('pointerdown',e=>{if(!e.target.closest('.zk'))$('#zr').hidden=true});
+
+/* ---------- afspelen per jaar ---------- */
+let klok=0;const tknop=()=>{$('#tijd').classList.toggle('aan',!!jaar);$('#tb').hidden=!jaar;$('#speel use').setAttribute('href',klok?'#i-pauze':'#i-speel');jaar?$('#speel').setAttribute('aria-label',klok?'Pauze':'Speel af'):$('#speel').removeAttribute('aria-label')};
+function pauze(){clearInterval(klok);klok=0;tknop()}
+function zetJ(j){jaar=j;$('#tr').value=j;$('#tj').textContent=j;$('#tr').setAttribute('aria-valuetext',String(j));draw();if(!j||j===J0)wstand()}
+$('#tr').min=J0;$('#tr').max=J1;
+$('#speel').onclick=()=>{if(klok)return pauze();close();if(!jaar||jaar>=J1)zetJ(J0);klok=setInterval(()=>{if(document.hidden)return;zetJ(jaar+1);if(jaar>=J1)pauze()},1600);tknop()};
+$('#tr').oninput=e=>{pauze();zetJ(+e.target.value)};
+$('#tx').onclick=()=>{jaar=0;pauze();draw();$('#speel').focus()};
 $('#zoek').oninput=$('#prov').onchange=$('#soort').onchange=draw;
 
 /* ---------- In de buurt: afstand tot een gekozen plek, alles in de browser zelf ---------- */
@@ -195,9 +222,9 @@ async function laadW(ook){if(wbezig||(WW&&!ook)||$('#wper').value==='uit')return
 // Eerste tijdvak dat nog niet voorbij is. Einde 0 betekent: geen einddatum bekend.
 const vak1=d=>d.per.find(p=>!p[1]||p[1]>nu());
 function wfilter(q,R0){const per=$('#wper').value,al=$('#wdicht').checked,t=nu(),tot=per==='nu'?t:t+per*1440;
- WV=!WW||per==='uit'||typ==='ov'?[]:WW.filter(d=>{const p=vak1(d);return p&&p[0]<=tot&&(!al||dicht(d))&&(!hier||d.km<=R0)&&(!q||(d.n+' '+d.k+' '+d.b).toLowerCase().includes(q))});
+ WV=!WW||jaar||per==='uit'||typ==='ov'?[]:WW.filter(d=>{const p=vak1(d);return p&&p[0]<=tot&&(!al||dicht(d))&&(!hier||d.km<=R0)&&(!q||(d.n+' '+d.k+' '+d.b).toLowerCase().includes(q))});
  if(hier)WV.sort((a,b)=>a.km-b.km);else WV.sort((a,b)=>vak1(a)[0]-vak1(b)[0]);
- wstand();if(!map)return;const s=[wt,per,al,typ,q,hier?hier.p+'/'+R0:''].join('|');if(s===wsl)return;wsl=s;
+ wstand();if(!map)return;const s=[wt,per,al,typ,!!jaar,q,hier?hier.p+'/'+R0:''].join('|');if(s===wsl)return;wsl=s;
  const pr=d=>({j:d.j,d:dicht(d)});
  put('ww',fc(WV.map(d=>({type:'Feature',properties:pr(d),geometry:{type:'Point',coordinates:d.c}}))));
  put('wwl',fc(WV.filter(d=>d.l).map(d=>({type:'Feature',properties:pr(d),geometry:{type:'MultiLineString',coordinates:d.l}}))))}
@@ -208,9 +235,9 @@ function wan(d,kort){const p=vak1(d);if(!p)return'voorbij';const[a,b]=p,t=nu(),e
  const s=!b?`vanaf ${dag(a)} ${uur(a)}`:dag(a)===dag(b)?`${dag(a)}, ${uur(a)} tot ${uur(b)}`:`${dag(a)} ${uur(a)} tot ${dag(b)} ${uur(b)}`;
  return s+(d.np>1&&d.z>b?`. Daarna vaker, tot ${dag(d.z)}`:'')}
 function wstand(){const z=map?map.getZoom():0,u=$('#wper').value==='uit',oud=nu()-wt;
- $('#wstand').textContent=u?'':wfout?'Het wegwerk kon niet laden.':typ==='ov'?'Wegwerk staat uit bij de keuze Ov.':!hier&&z<WZ?'Zoom in om wegwerk op de kaart te zien.':!WW?'Wegwerk laden.':`Bijgewerkt op ${dag(wt)} om ${uur(wt)}.${oud>1440?' Dit is ouder dan een dag.':''}`}
+ $('#wstand').textContent=u?'':jaar?'Wegwerk staat uit tijdens het afspelen.':wfout?'Het wegwerk kon niet laden.':typ==='ov'?'Wegwerk staat uit bij de keuze Ov.':!hier&&z<WZ?'Zoom in om wegwerk op de kaart te zien.':!WW?'Wegwerk laden.':`Bijgewerkt op ${dag(wt)} om ${uur(wt)}.${oud>1440?' Dit is ouder dan een dag.':''}`}
 const wli=d=>`<li><button type="button" data-w="${d.j}"><span class="wd${dicht(d)?' vol':''}" aria-hidden="true"></span><span><strong>${esc(d.n)}</strong><small>${hier?afst(d.km)+' · ':''}${GEV[d.g]} · ${wan(d,1)}</small></span></button></li>`;
-function wlijst(R0){if(!WW||$('#wper').value==='uit'||typ==='ov')return'';const n=WV.length,p=R0?` binnen ${R0} km`:' gevonden';
+function wlijst(R0){if(!WW||jaar||$('#wper').value==='uit'||typ==='ov')return'';const n=WV.length,p=R0?` binnen ${R0} km`:' gevonden';
  return n?`<li class="hd" id="wkop" tabindex="-1">Wegwerk: ${n} ${n===1?'melding':'meldingen'}${p}</li>`+WV.slice(0,wmax).map(wli).join('')+(n>wmax?`<li><button type="button" class="meer" data-meer="1">Toon meer wegwerk</button></li>`:''):`<li class="hd">Wegwerk: geen meldingen${p}</li>`}
 const wHtml=L=>`<div class="pop k-ww"><p class="kick">${ic('kegel')}Wegwerk</p>${L.slice(0,5).map(d=>`<section><h2>${esc(d.n)}</h2><dl>${dt('kal','Wanneer')}<dd>${wan(d)}</dd>${dt('letop','Gevolg')}<dd>${GEV[d.g]}</dd>${dt('werk','Werk')}<dd>${d.k}</dd>${dt('stad','Beheerder')}<dd>${esc(d.b)}</dd>${hier?`${dt('route','Afstand')}<dd>${afst(d.km)}</dd>`:''}</dl></section>`).join('')}${L.length>5?`<p>Hier zijn nog ${L.length-5} meldingen. Zoom verder in.</p>`:''}<p><a href="https://opendata.ndw.nu/" target="_blank" rel="noopener">NDW open data</a>, ${dag(wt)} ${uur(wt)}</p></div>`;
 function openW(L,c){close();venster(c||L[0].c,wHtml(L),[0,-10])}
@@ -238,12 +265,16 @@ async function huizen(){if(hS)return;hS=1;const b=await get('gebouwen.json','Geb
 
 /* ---------- start ---------- */
 const NL=[[3.3,50.72],[7.25,53.58]],inS=s=>{const b=map.getBounds(),x=STEDEN[s].box;return b.getWest()<x[2]&&b.getEast()>x[0]&&b.getSouth()<x[3]&&b.getNorth()>x[1]};
-$('#stad').innerHTML=STAD.map(s=>`<button type="button" data-s="${s}" aria-pressed="false">${s}</button>`).join('');
+const TOP=10;$('#ngem').textContent=STAD.length;
+$('#stad').innerHTML=STAD.map((s,i)=>`<button type="button" data-s="${esc(s)}"${i<TOP?'':' class="rest"'} aria-pressed="false">${esc(s)}</button>`).join('');
+const stm=o=>{$('#stad').classList.toggle('open',o);$('#stm').setAttribute('aria-expanded',o);$('#stm').textContent=o?'Toon minder':`Toon alle ${STAD.length} gemeenten`;$('#stad').scrollTop=0};stm(false);$('#stm').onclick=()=>stm(!$('#stad').classList.contains('open'));
 const home=()=>map.fitBounds(NL,{padding:6,animate:false});
 const go=(b,o)=>map.fitBounds(b,{padding:small()?40:90,animate:false,...o});
 function moved(){if(hier||map.getZoom()>=WZ)laadW();wstand();const z=map.getZoom(),a=inS('Amsterdam'),l=z>=LZ?STAD.filter(inS):[],m=map.getCenter();
  // Een stadsknop is ingedrukt als het midden van de kaart in die stad ligt
- document.querySelectorAll('#stad button').forEach(b=>{const x=STEDEN[b.dataset.s].box;b.setAttribute('aria-pressed',z>=LZ&&m.lng>x[0]&&m.lng<x[2]&&m.lat>x[1]&&m.lat<x[3])});
+ // Gebieden van buurgemeenten overlappen: alleen de dichtstbijzijnde licht op
+ const af=s=>{const x=STEDEN[s].beeld;return Math.hypot((m.lng-(x[0]+x[2])/2)*.61,m.lat-(x[1]+x[3])/2)},hierin=z<LZ?[]:STAD.filter(s=>{const x=STEDEN[s].box;return m.lng>x[0]&&m.lng<x[2]&&m.lat>x[1]&&m.lat<x[3]}).sort((a,b)=>af(a)-af(b));
+ document.querySelectorAll('#stad button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.s===hierin[0]));
  if(a&&z>=(vt?12.3:9.3))amsterdam();if(a&&z>=13.3)huizen();if(l.join()!==[...lok].join()){lok=new Set(l);draw()}}
 async function start(){
  if(!window.maplibregl){$('#load').hidden=false;$('#load').textContent='De kaart kon niet laden. De lijst werkt wel.';draw();return}
@@ -257,7 +288,7 @@ async function start(){
   el.onclick=e=>{e.stopPropagation();$('#tip').hidden=true;open(d)};el.onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();e.stopPropagation();open(d)}};
   el.onmouseenter=()=>{const t=$('#tip'),m=$('#mapw').getBoundingClientRect(),r=el.getBoundingClientRect();t.textContent=(d.r?d.r+' ':'')+d.n;t.hidden=false;t.style.left=Math.max(4,Math.min(m.width-t.offsetWidth-4,r.left-m.left+r.width/2-t.offsetWidth/2))+'px';t.style.top=Math.max(4,r.top-m.top-t.offsetHeight-5)+'px'};el.onmouseleave=()=>$('#tip').hidden=true});
  map.on('zoomend',()=>{moved();spread()});map.on('moveend',moved);map.on('movestart',()=>$('#tip').hidden=true);
- const PL_=['lijn','lijng','lokaal','lokaalg',...OVB.flatMap(b=>['lijnt-'+b,'lokaalt-'+b])];
+ const PL_=['stip','lijn','lijng','lokaal','lokaalg',...OVB.flatMap(b=>['lijnt-'+b,'lokaalt-'+b])];
  for(const l of PL_){map.on('mouseenter',l,()=>map.getCanvas().style.cursor='pointer');map.on('mouseleave',l,()=>map.getCanvas().style.cursor='')}
  // Klik op een lijn of wegwerk: ruim gebied, zodat het ook met een vinger lukt. Een project op dezelfde plek gaat voor.
  map.on('click',e=>{const{x,y}=e.point,s=small()?9:4,h=map.queryRenderedFeatures([[x-s,y-s],[x+s,y+s]],{layers:PL_});if(h.length){const d=DATA[h[0].properties.i];setTimeout(()=>open(d));return}
@@ -269,11 +300,17 @@ async function start(){
  $('#stad').onclick=e=>{const b=e.target.closest('button');if(!b)return;if(small())$('#mapw').scrollIntoView({block:'start'});if(hier)stop();close();
   if(b.getAttribute('aria-pressed')==='true')return home();
   const[x,y,X,Y]=STEDEN[b.dataset.s].beeld;go([[x,y],[X,Y]],{padding:4});if(map.getZoom()<LZ)map.jumpTo({center:[(x+X)/2,(y+Y)/2],zoom:LZ+.2});moved()};
+ $('#zr').onclick=e=>{const b=e.target.closest('button');if(!b)return;$('#zr').hidden=true;
+  if(b.dataset.p){if(hier)stop();close();const n=b.dataset.p,s=STEDEN[n],c=GEO.steden.find(c=>c[0]===n);$('#zoek').value='';c?map.jumpTo({center:[c[1],c[2]],zoom:LZ+1.2}):go([s.beeld.slice(0,2),s.beeld.slice(2)],{padding:4});draw();moved();return}
+  naar(DATA[b.dataset.i])};
+ const naar=(d,w)=>{if(small())$('#mapw').scrollIntoView({block:'start'});if(!w&&!vis.includes(d)){typ='';$('#typ').querySelectorAll('button').forEach(x=>x.setAttribute('aria-pressed',!x.dataset.t));$('#prov').value=$('#soort').value='';B.forEach(x=>on.add(x[0]));if(hier)stop();if(jaar&&!loopt(d)){jaar=0;pauze()}draw()}
+  close();
+  if(d.l){const p=d.l.flat(),x=p.map(c=>c[0]),y=p.map(c=>c[1]);go([[Math.min(...x),Math.min(...y)],[Math.max(...x),Math.max(...y)]],{maxZoom:w?15.5:d.a?14.5:11.5})}else map.jumpTo({center:d.c,zoom:w?15.5:d.a?14.5:11});
+  if(!w&&d.a&&map.getZoom()<LZ)map.jumpTo({center:d.c,zoom:LZ+.2});
+  moved();w?openW([d]):open(d)};
  $('#list').onclick=e=>{const b=e.target.closest('button');if(!b)return;if(b.dataset.spring){naarW();return}
   if(b.dataset.meer){const n=document.querySelectorAll('#list [data-w]').length;wmax+=30;draw();document.querySelectorAll('#list [data-w]')[n]?.focus();return}
-  const w=b.dataset.w!==undefined,d=w?WW[b.dataset.w]:DATA[b.dataset.i];if(small())$('#mapw').scrollIntoView({block:'start'});close();
-  if(d.l){const p=d.l.flat(),x=p.map(c=>c[0]),y=p.map(c=>c[1]);go([[Math.min(...x),Math.min(...y)],[Math.max(...x),Math.max(...y)]],{maxZoom:w?15.5:d.a?14.5:11.5})}else map.jumpTo({center:d.c,zoom:w?15.5:d.a?14.5:11});
-  moved();w?openW([d]):open(d)};
+  const w=b.dataset.w!==undefined,d=w?WW[b.dataset.w]:DATA[b.dataset.i];naar(d,w)};
  const re=()=>map.setStyle(style(),{diff:false});mq.addEventListener('change',re);new MutationObserver(re).observe(document.documentElement,{attributes:true,attributeFilter:['data-theme']});
  let w=innerWidth;addEventListener('resize',()=>{if(innerWidth!==w){w=innerWidth;map.resize();if(!cur&&map.getZoom()<8)home()}});
  draw();moved();

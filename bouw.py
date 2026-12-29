@@ -176,25 +176,43 @@ print(len(D),collections.Counter(d['b'] for d in D if not d.get('a')),collection
 for q in ('Parnassusweg','Beethovenstraat','Buitenveldertselaan','Van Leijenberghlaan'):print(q,kr('De Boelelaan',q),S_(q).bounds)
 print(S_('De Boelelaan').bounds)
 for d in A:print(d['n'],d['c'],round(sum(LineString(l).length for l in d.get('l',[]))*85000),'m')
-# ---------------- Rotterdam, Den Haag en Utrecht
-exec(open('lokaal.py').read())
+# ---------------- Rotterdam, Den Haag, Utrecht en de andere gemeenten
+exec(open('lokaal.py').read());exec(open('gemeenten.py').read())
 _S=json.load(open('geo/straten.json'))
 def plek(p):
     if not isinstance(p,str):return Point(p)
+    if p[0]=='~':return Point(_H[p][0][0])
     if ' x ' in p:return kr(*p.split(' x '))
     n,*q=p.split('|')
     eind=lambda z:Point(*map(float,z.split(';'))) if ';' in z else kr(n,z)
     return stuk(n,eind(q[0]),eind(q[1])) if q else S_(n)
 for d in LOKAAL:
-    ST={n:[LineString(l) for l in ls if len(l)>1] for n,ls in _S[d['a']].items()}
+    _H=_S.get(d['a'],{});ST={n:[LineString(l) for l in ls if len(l)>1] for n,ls in _H.items()}
     leg(d,[plek(p) for p in d.pop('plek')]);kleur(d)
     print(d['a'],'|',d['n'],d['c'],round(sum(LineString(l).length for l in d.get('l',[]))*85000),'m')
 D+=LOKAAL
-# Per stad: gebied waarin de lokale projecten verschijnen en het beeld na een klik op de knop
-STEDEN={'Amsterdam':dict(box=[4.72,52.275,5.075,52.435],beeld=[4.80,52.305,5.02,52.415]),
+# De knoppen: eerst de tien grootste gemeenten, daarna de rest op alfabet
+GROOT=['Amsterdam','Rotterdam','Den Haag','Utrecht','Eindhoven','Groningen','Tilburg','Almere','Breda','Nijmegen']
+# Per gemeente: gebied waarin de lokale projecten verschijnen (box) en het beeld na een klik op de knop.
+# Dit volgt uit de projecten zelf. Alleen de vier grote steden hebben vaste gebieden.
+VAST={'Amsterdam':dict(box=[4.72,52.275,5.075,52.435],beeld=[4.80,52.305,5.02,52.415]),
  'Rotterdam':dict(box=[4.20,51.84,4.62,51.985],beeld=[4.42,51.885,4.56,51.955]),
  'Den Haag':dict(box=[4.18,52.01,4.42,52.14],beeld=[4.24,52.035,4.37,52.105]),
  'Utrecht':dict(box=[4.97,52.02,5.20,52.15],beeld=[5.03,52.06,5.18,52.13])}
+def gebied(a):
+    if a in VAST:return VAST[a]
+    c=[d['c'] for d in D if d.get('a')==a];x,y=zip(*c);k=lambda m:[round(v,4) for v in(min(x)-m,min(y)-m*.62,max(x)+m,max(y)+m*.62)]
+    if max(x)-min(x)>.45 or max(y)-min(y)>.3:raise SystemExit('plekken liggen te ver uit elkaar: '+a+str([(d['n'],d['c']) for d in D if d.get('a')==a]))
+    return dict(box=k(.03),beeld=k(.012))
+_n={d['a'] for d in D if d.get('a')};sort_=lambda a:a.replace("'s-",'').replace('ú','u')
+assert _n>=set(GROOT),set(GROOT)-_n
+STEDEN={a:gebied(a) for a in GROOT+sorted(_n-set(GROOT),key=sort_)}
+# Begin- en eindjaar voor het afspelen per jaar: j=[begin,eind], eind 0 = niet bekend. Zonder startjaar of gepauzeerd: geen j.
+for d in D:
+    if d['b'] in('?','x'):continue
+    s=int(d['y'].replace('>',''))+(d['y'][0]=='>') if d['b']!='nu' else 2026
+    e=[int(v)-(re.search(r'\b1 januari '+v,d['e']) is not None) for v in re.findall(r'20\d\d',d['e'])]
+    d['j']=[s,0 if not e or re.search('of later|onbekend',d['e']) or d['e'].startswith(('na ','niet vóór')) else max(max(e),s)]
 for d in D:
     if d.get('a'):
         b_=STEDEN[d['a']]['box'];assert b_[0]<d['c'][0]<b_[2] and b_[1]<d['c'][1]<b_[3],('buiten het stadsgebied',d['n'],d['c'])

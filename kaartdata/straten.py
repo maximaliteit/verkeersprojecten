@@ -1,13 +1,25 @@
-# Haalt de ligging op van alle straten uit lokaal.py. Draai vanuit de hoofdmap, met internet.
+# Haalt de ligging op van alle straten uit lokaal.py en gemeenten.py. Draai vanuit de hoofdmap, met internet.
 # Bron: PDOK Locatieserver (Kadaster, open data). Resultaat: geo/straten.json.
 import json,re,urllib.parse,urllib.request
 from concurrent.futures import ThreadPoolExecutor
-exec(open('lokaal.py').read())
+exec(open('lokaal.py').read());exec(open('gemeenten.py').read())
 GEM={'Den Haag':"'s-Gravenhage"}
+def pdok(q):
+    for n in range(3):
+        try:
+            with urllib.request.urlopen('https://api.pdok.nl/bzk/locatieserver/search/v3_1/free?'+urllib.parse.urlencode(q),timeout=30) as r:return json.load(r)['response']['docs']
+        except OSError:
+            if n==2:raise
 def vraag(sleutel):
-    stad,straat=sleutel;naam,_,plaats=straat.partition('@');g=GEM.get(stad,stad)
-    q=urllib.parse.urlencode([('q',naam),('fq','type:weg'),('fq',f'gemeentenaam:"{g}"'),('fl','straatnaam,woonplaatsnaam,geometrie_ll'),('rows',25)])
-    with urllib.request.urlopen('https://api.pdok.nl/bzk/locatieserver/search/v3_1/free?'+q,timeout=30) as r:docs=json.load(r)['response']['docs']
+    stad,straat=sleutel
+    if straat[0]=='~':  # midden van een buurt, wijk of dorp
+        docs=pdok([('q',straat[1:]),('fq','type:(buurt OR wijk OR woonplaats)'),('fq',f'gemeentenaam:"{GEM.get(stad,stad)}"'),('fl','weergavenaam,centroide_ll'),('rows',5)])
+        k=[d for d in docs if d['weergavenaam'].lower().startswith(straat[1:].lower())]
+        return (sleutel,[[[float(v) for v in re.findall(r'[\d.]+',k[0]['centroide_ll'])]]],None) if k else (sleutel,None,docs)
+    naam,_,plaats=straat.partition('@');g=GEM.get(stad,stad)
+    docs=pdok([('q',naam),('fq','type:weg'),('fq',f'gemeentenaam:"{g}"'),('fl','straatnaam,woonplaatsnaam,geometrie_ll'),('rows',25)])
+    if not docs:  # het filter op gemeente werkt niet voor namen met 'aan den'
+        docs=[d for d in pdok([('q',naam+' '+g),('fq','type:weg'),('fl','straatnaam,woonplaatsnaam,gemeentenaam,geometrie_ll'),('rows',25)]) if d['gemeentenaam']==g]
     goed=[d for d in docs if d['straatnaam'].lower()==naam.lower()]
     keus=[d for d in goed if d['woonplaatsnaam']==(plaats or g)] or ([] if plaats else goed)
     if len(keus)!=1:return sleutel,None,[(d['straatnaam'],d['woonplaatsnaam']) for d in (goed or docs)[:6]]
