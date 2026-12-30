@@ -151,6 +151,7 @@ input,select{width:100%;min-width:0;height:40px;padding:2px 10px 0;border:1px so
 .sg{position:relative;display:block;min-width:0}.sg ul{position:absolute;left:0;right:0;top:calc(100% + 4px);z-index:5;list-style:none;margin:0;padding:4px;background:var(--panel);border:1px solid var(--line);border-radius:8px;box-shadow:var(--sh2)}.sg li{display:flex;align-items:center;min-height:38px;padding:5px 10px 3px;border-radius:5px;font-weight:600;cursor:pointer}.sg li[aria-selected=true],.sg li:hover{background:var(--hov)}
 #nabij{display:grid;gap:8px}#nbf{display:grid;grid-template-columns:minmax(0,1fr) 104px;gap:8px}#nbs{margin:0;font-size:14px;line-height:1.4;color:var(--mut)}#nbs:empty{display:none}#nabij #nbp{padding:0;border:0;background:none}#nbp[hidden]{display:none}
 #stadb{display:flex;gap:8px}#stadb button{flex:1 1 auto}#sth{min-height:36px;padding:5px 12px 3px;border:1px solid var(--line);border-radius:8px;background:none;font-size:14px;font-weight:600;cursor:pointer}#sth:hover{background:var(--hov)}#csvd p{margin:0 0 10px}#csvd p:last-child{margin:0;color:var(--mut)}#csvd a{color:var(--act);font-weight:700}
+.vraag{margin:0;font-size:19px;line-height:1.2;font-weight:800;text-wrap:balance}#gebs{margin:0;font-size:14px;line-height:1.4;color:var(--mut)}#gebs[hidden]{display:none}#ctl #plaats,#ctl #straal{height:44px}
 /* Lijst: samenvatting van wat in beeld is */
 .som{display:grid;gap:7px;padding:12px 16px 4px;font-size:14px;color:var(--mut)}.balk{display:flex;gap:2px;height:8px;border-radius:4px;overflow:hidden}.balk i{min-width:3px}.balk .b-x{background:var(--line)}.tus{padding:10px 16px 0;font-size:14px;font-weight:700}#list{padding-bottom:4px}
 /* Kleine foto in de pop-up */
@@ -178,7 +179,7 @@ input,select{width:100%;min-width:0;height:40px;padding:2px 10px 0;border:1px so
 #nbp form{display:grid;grid-template-columns:minmax(0,1fr) 104px;gap:8px}
 #nabij .kl{display:flex;flex-wrap:wrap;gap:8px}#nabij .kl button{flex:1 1 auto;min-height:36px;padding:4px 10px 2px;border:1px solid var(--line);border-radius:6px;background:var(--panel);font-size:14px;font-weight:600;cursor:pointer}
 .hier{width:18px;height:18px;border-radius:50%;background:var(--act);border:3px solid #fff;box-shadow:0 0 0 1px var(--edge),0 0 0 7px #0b5c9433;cursor:default}
-@media(max-width:820px){html,body{height:auto}#app{display:flex;flex-direction:column;height:auto}#mapw{order:-1;flex:none;height:62vh;height:62svh;min-height:380px}#side{border:0}#ctl{padding-right:max(16px,env(safe-area-inset-right,0px))}#list{overflow:visible}#mapw:has(.maplibregl-popup) :is(#ob,#lb,#rb){display:none}.mk{width:24px;height:24px;font-size:11px}#list .mk,#leg .mk{width:28px;height:28px}#side{box-shadow:none}#key u{display:none}}
+@media(max-width:820px){html,body{height:auto}#app{display:flex;flex-direction:column;height:auto}#side{display:contents}#app{position:relative}#kop{position:absolute;z-index:8;left:max(12px,env(safe-area-inset-left,0px));top:10px;gap:8px;padding:5px 12px 5px 5px;border-radius:9px;box-shadow:var(--sh2);pointer-events:none}#kop:after,#kop .sub{display:none}#kop h1{font-size:16px;line-height:1;padding-top:2px}.logo{padding:5px 4px 4px;border-radius:6px;font-size:14px;box-shadow:none}#app:has(.maplibregl-popup) #kop{display:none}#lb{top:54px}#rb{top:108px}#mapw{order:-1;flex:none;height:65vh;height:65svh;min-height:380px}#ctl{background:var(--panel)}.maplibregl-popup-content{max-height:max(336px,calc(65svh - 42px))}#ctl{padding-right:max(16px,env(safe-area-inset-right,0px))}#list{overflow:visible}#mapw:has(.maplibregl-popup) :is(#ob,#lb,#rb){display:none}.mk{width:24px;height:24px;font-size:11px}#list .mk,#leg .mk{width:28px;height:28px}#key u{display:none}}
 @media(min-width:821px){#side{overflow:auto}#list{flex:none;overflow:visible}}
 @media(prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
 </style>
@@ -189,9 +190,11 @@ input,select{width:100%;min-width:0;height:40px;padding:2px 10px 0;border:1px so
   <div id="ctl">
    <div id="tabs" role="tablist" aria-label="Wat wil je zien?"><button type="button" role="tab" id="t-nk" aria-controls="nk" aria-selected="true"><svg class="ic" aria-hidden="true"><use href="#i-pin"/></svg>In de buurt</button><button type="button" role="tab" id="t-rk" aria-controls="rk" aria-selected="false" tabindex=-1><svg class="ic" aria-hidden="true"><use href="#i-route"/></svg>Route</button><button type="button" role="tab" id="t-fk" aria-controls="fk" aria-selected="false" tabindex=-1><svg class="ic" aria-hidden="true"><use href="#i-rss"/></svg>Updates</button></div>
    <section class="blok" id="nk" role="tabpanel" aria-labelledby="t-nk">
-    <div id="nabij"><button type="button" id="nbk"><svg class="ic" aria-hidden="true"><use href="#i-pin"/></svg>Zoek rond mijn locatie</button>
-    <form id="nbf"><input id="plaats" autocomplete="off" placeholder="Of typ een plaats" aria-label="Typ een plaats">
+    <div id="nabij"><h2 class="vraag">Wat komt eraan in jouw buurt?</h2>
+    <form id="nbf"><input id="plaats" autocomplete="off" enterkeyhint="search" placeholder="Typ je plaats" aria-label="Typ je plaats">
       <select id="straal" aria-label="Afstand"><option value="2">2 km</option><option value="5">5 km</option><option value="10" selected>10 km</option><option value="25">25 km</option><option value="50">50 km</option></select></form>
+    <button type="button" id="nbk"><svg class="ic" aria-hidden="true"><use href="#i-pin"/></svg>Gebruik mijn locatie</button>
+    <p id="gebs" hidden></p>
     <p id="nbs" role="status"></p>
     <div id="nbp" hidden><button type="button" id="nbr" hidden></button><div class="kl"><button type="button" id="nbm">Midden van de kaart</button><button type="button" id="nbx">Stoppen</button></div></div></div>
     <div id="stadb" hidden><button type="button" id="stv"></button><button type="button" id="sth">Heel Nederland</button></div></section>
@@ -223,7 +226,7 @@ input,select{width:100%;min-width:0;height:40px;padding:2px 10px 0;border:1px so
    <p>In de buurt rekent de afstand uit in je eigen browser. Je locatie wordt nergens naartoe gestuurd of bewaard. De afstand is hemelsbreed.</p>
    <p>Met Deel kaart maak je een afbeelding van wat er in beeld is. Dat gebeurt in je eigen browser. Je eigen locatie en je route staan niet op de afbeelding.</p>
    <p>Route rekent ook in je eigen browser. Waar je vertrekt en aankomt wordt nergens naartoe gestuurd of bewaard. De route volgt de grotere wegen en houdt geen rekening met files of afsluitingen. Kleine straten doen niet mee, dus het begin en eind zijn bij benadering. Je navigatie kan een andere route kiezen: vul dan een plaats in bij Via.</p>
-   <p>De knop Donker of Licht onthoudt je keuze in je eigen browser.</p>
+   <p>De knop Donker of Licht onthoudt je keuze in je eigen browser. Op een telefoon begint de kaart bij de plaats die je het laatst koos, en anders bij Utrecht. Ook die plaats blijft in je eigen browser.</p>
    <p>Bij Updates kies je een gemeente of weg. Updates per e-mail lopen via Feedrabbit, een dienst van een ander bedrijf. Wegwerkradar krijgt je e-mailadres niet te zien. Een RSS-lezer kan ook.</p>
    <p>Stand van de projecten: 29 december 2026. Het kabinet verwerkt de keuzes van oktober 2026 in de Voorjaarsnota van 2027. Startjaren kunnen daardoor nog veranderen.</p>
    <p>Een weg is een effen lijn. Ov is een spoorlijn: streepjes op een lichtere tint van dezelfde kleur. Een schets van de route herken je aan het ontbreken van een donkere rand. Een geschetste weg bestaat uit losse streepjes. Lijnen met een donkere rand volgen de bestaande weg of het spoor, maar begin en eind zijn bij benadering.</p>

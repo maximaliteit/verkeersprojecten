@@ -136,7 +136,7 @@ let vis=[],shown=[],onder=false;
 // Knop onderin: naar de lijst, of terug naar de filters als de lijst al in beeld is
 const lijstK=()=>{$('#nl').firstChild.textContent=onder?'Terug naar de filters':hier&&hier.rt?`Op je route: ${vis.length+WV.length}`:`Lijst: ${veel(LN,'project','projecten')}`;$('#nl').classList.toggle('op',onder)};
 const kijk=()=>{const s=small()?document.scrollingElement:$('#side'),o=$('#ctl').getBoundingClientRect().bottom<60||s.scrollTop>40&&s.scrollTop+s.clientHeight>=s.scrollHeight-4;if(o!==onder){onder=o;lijstK()}};addEventListener('scroll',kijk,{capture:true,passive:true});
-$('#nl').onclick=()=>{$(onder?'#kop':'#list').scrollIntoView({block:'start'});kijk()};
+$('#nl').onclick=()=>{$(onder?small()?'#ctl':'#kop':'#list').scrollIntoView({block:'start'});kijk()};
 const lineF=d=>({type:'Feature',properties:{i:d.i,b:cls(d.b),...(d.g?{g:1}:{}),...(d.t==='ov'?{o:1}:{}),...(vaag(d)?{v:1}:{})},geometry:{type:'MultiLineString',coordinates:d.l}});
 // De lijst volgt de kaart: alleen wat in beeld is. Bij In de buurt, een route of een zoekwoord staat alles erin wat past.
 // alles = uitgeklapt, vast = de lijst blijft even staan omdat iemand hem doorloopt.
@@ -267,7 +267,7 @@ function locatie(){const n=++vraag,fout=t=>{if(n===vraag)nbs(t+' Kies een plaats
  navigator.geolocation.getCurrentPosition(r=>{if(n===vraag){$('#plaats').value='';kies([r.coords.longitude,r.coords.latitude],'je locatie')}},e=>fout(e.code===1?'Je browser deelt je locatie niet.':'Je locatie is niet gevonden.'),{timeout:12000,maximumAge:300000})}
 function stop(){vraag++;hier=null;rleeg();$('#nbp').hidden=$('#nbr').hidden=true;nbs('');$('#plaats').value='';if(hm)hm.remove();put('hier',E);close();wlaag();if(map)moved();draw()}
 const PL=new Map(GEO.steden.map(c=>[c[0].toLowerCase(),c]));
-function plaats(vast){const q=$('#plaats').value.trim().toLowerCase();if(!q)return;const c=PL.get(q)||(vast&&[...PL.values()].find(c=>c[0].toLowerCase().startsWith(q)));if(c){if(hier&&hier.n===c[0])return;vraag++;kies([c[1],c[2]],'het midden van '+c[0]);$('#plaats').value=hier.n=c[0];volgK(c[0]).then(()=>map&&moved())}else if(vast){nbs('Deze plaats staat niet in de lijst. Kies een grotere plaats in de buurt.')}}
+function plaats(vast){const q=$('#plaats').value.trim().toLowerCase();if(!q)return;const c=PL.get(q)||(vast&&[...PL.values()].find(c=>c[0].toLowerCase().startsWith(q)));if(c){if(hier&&hier.n===c[0])return;vraag++;kies([c[1],c[2]],'het midden van '+c[0]);$('#plaats').value=hier.n=c[0];onthoud(c[0]);volgK(c[0]).then(()=>map&&moved())}else if(vast){nbs('Deze plaats staat niet in de lijst. Kies een grotere plaats in de buurt.')}}
 $('#nbk').onclick=()=>{$('#nbp').hidden=false;locatie()};
 $('#nbx').onclick=()=>{stop();$('#nbk').focus()};$('#straal').onchange=toon;$('#nbr').onclick=()=>$('#list').scrollIntoView({block:'start'});
 $('#nbm').onclick=()=>{if(!map)return;vraag++;const c=map.getCenter();$('#plaats').value='';kies([c.lng,c.lat],'het midden van de kaart')};
@@ -507,12 +507,16 @@ const NL=[[3.3,50.72],[7.25,53.58]],inS=s=>{const b=map.getBounds(),x=STEDEN[s].
 $('#ngem').textContent=STAD.length;
 // Laat rechts ruimte voor de knoppen
 const home=()=>map.fitBounds(NL,{padding:{left:6,top:6,bottom:6,right:small()?6:$('#rb').offsetWidth+22},animate:false});
+// Op een telefoon is heel Nederland te druk: begin bij de laatst gekozen plaats, of bij Utrecht
+const GEB='Utrecht',onthoud=n=>{if(small())try{localStorage.setItem('gebied',n)}catch(e){}},begin=()=>{if(!small()||location.hash)return home();let n='';try{n=localStorage.getItem('gebied')||''}catch(e){}
+ const c=PL.get(n.toLowerCase())||PL.get(GEB.toLowerCase());c?map.jumpTo({center:[c[1],c[2]],zoom:LZ+1}):home()};
 const go=(b,o)=>map.fitBounds(b,{padding:small()?40:90,animate:false,...o});
 function moved(){if(hier||map.getZoom()>=WZ)laadW();wstand();const z=map.getZoom(),a=inS('Amsterdam'),l=z>=LZ?STAD.filter(inS):[],m=map.getCenter();
  // Een stadsknop is ingedrukt als het midden van de kaart in die stad ligt
  // Gebieden van buurgemeenten overlappen: alleen de dichtstbijzijnde licht op
  const af=s=>{const x=STEDEN[s].beeld;return Math.hypot((m.lng-(x[0]+x[2])/2)*.61,m.lat-(x[1]+x[3])/2)},hierin=z<LZ?[]:STAD.filter(s=>{const x=STEDEN[s].box;return m.lng>x[0]&&m.lng<x[2]&&m.lat>x[1]&&m.lat<x[3]}).sort((a,b)=>af(a)-af(b));
  const sg=hier?(hier.n&&FD&&FD.has(naam0(hier.n))?hier.n:''):hierin[0]||'';hierN=hierin[0]||'';$('#stadb').hidden=!sg;$('#sth').hidden=!!hier;$('#stv').textContent=sg?'Krijg updates over '+sg:'';$('#stv').dataset.n=sg;
+ $('#gebs').hidden=!small()||!!hier||!hierN;$('#gebs').textContent=hierN?`Je ziet nu ${hierN} en omgeving.`:'';
  if(a&&z>=(vt?12.3:9.3))amsterdam();if(a&&z>=13.3)huizen();if(l.join()!==[...lok].join()){lok=new Set(l);draw()}else lijst()}
 async function start(){
  if(!window.maplibregl){$('#load').hidden=false;$('#load').textContent='De kaart kon niet laden. De lijst werkt wel.';draw();return}
@@ -521,7 +525,7 @@ async function start(){
  catch(e){map=null;$('#load').hidden=false;$('#load').textContent='Deze browser kan de kaart niet tekenen. De lijst werkt wel.';draw();return}
  map.touchZoomRotate.disableRotation();map.keyboard.disableRotation();window.kaart=map;
  // De kaart rekent met het vrije deel naast het paneel
- const ruim=()=>map.setPadding({left:rand(),top:0,right:0,bottom:0});ruim();home();
+ const ruim=()=>map.setPadding({left:rand(),top:0,right:0,bottom:0});ruim();begin();
  map.getCanvas().setAttribute('aria-label','Kaart met verkeersprojecten');
  DATA.forEach(d=>{const el=d.el=document.createElement('div');el.innerHTML=mk(d);el.tabIndex=0;el.setAttribute('role','button');el.setAttribute('aria-label',(d.r?d.r+' ':'')+d.n);
   d.m=new maplibregl.Marker({element:el}).setLngLat(d.c);el.setAttribute('aria-label',(d.r?d.r+' ':'')+d.n);
@@ -541,7 +545,7 @@ async function start(){
  $('#zi').onclick=()=>map.zoomIn();$('#zo').onclick=()=>map.zoomOut();
  $('#sth').onclick=()=>{if(hier)stop();close();home()};
  $('#zr').onclick=e=>{const b=e.target.closest('button');if(!b)return;$('#zr').hidden=true;
-  if(b.dataset.p){if(hier)stop();close();const n=b.dataset.p;volgK(n);const s=STEDEN[n],c=GEO.steden.find(c=>c[0]===n);$('#zoek').value='';c?map.jumpTo({center:[c[1],c[2]],zoom:LZ+1.2}):go([s.beeld.slice(0,2),s.beeld.slice(2)],{padding:4});draw();moved();return}
+  if(b.dataset.p){if(hier)stop();close();const n=b.dataset.p;volgK(n);onthoud(n);const s=STEDEN[n],c=GEO.steden.find(c=>c[0]===n);$('#zoek').value='';c?map.jumpTo({center:[c[1],c[2]],zoom:LZ+1.2}):go([s.beeld.slice(0,2),s.beeld.slice(2)],{padding:4});draw();moved();return}
   naar(DATA[b.dataset.i])};
  const naar=(d,w)=>{if(small())$('#mapw').scrollIntoView({block:'start'});if(!w&&!vis.includes(d)){typ='';$('#typ').querySelectorAll('button').forEach(x=>x.setAttribute('aria-pressed',!x.dataset.t));$('#prov').value=$('#soort').value='';B.forEach(x=>on.add(x[0]));if(hier)stop();if(jaar&&!loopt(d)){jaar=0;pauze()}draw()}
   close();
