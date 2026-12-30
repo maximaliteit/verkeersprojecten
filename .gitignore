@@ -6,4 +6,14 @@ site/index.html
 site/kaart/wegwerk.json
 site/kaart/projecten.json
 site/rss/
+site/deel/
+site/project/
+site/gemeente/
+site/weg/
+site/overzicht/
+site/.nieuw/
+site/pagina.css
+site/sitemap.xml
+site/app.webmanifest
+site/icoon-*.png
 .claude/settings.local.json

@@ -8,6 +8,9 @@ pip install -r requirements.txt
 python3 bouw.py                              # maakt site/index.html
 python3 wegwerk.py                           # haalt wegwerk op bij NDW (paar seconden)
 python3 rss.py                               # maakt de RSS-feeds in site/rss
+python3 plaatjes.py                          # maakt de deelplaatjes en iconen (half minuut)
+python3 paginas.py                           # maakt een pagina per project, gemeente en weg
+python3 controle.py --links                  # welke projecten en bronlinks zijn verouderd?
 python3 start.py                             # open http://localhost:8000, ververst het wegwerk elk uur
 ```
 Open `site/index.html` niet rechtstreeks: de kaartbestanden laden alleen via een webserver. Pas `site/index.html` nooit met de hand aan, want `bouw.py` overschrijft hem.
@@ -30,6 +33,10 @@ Open `site/index.html` niet rechtstreeks: de kaartbestanden laden alleen via een
 - `wegwerk.py`: haalt de planningsfeed van NDW op en schrijft `site/kaart/wegwerk.json` (nu en 30 dagen vooruit). Alleen standaard-Python. Bij een fout of te weinig meldingen blijft het oude bestand staan.
 - `start.py`: webserver die `wegwerk.py` en `rss.py` elk uur aanroept.
 - `rss.py`: maakt een RSS-feed per gemeente (alle 342) en per A- of N-weg uit `wegwerk.json` en `projecten.json` (die `bouw.py` schrijft). Alleen standaard-Python. `SITE` bovenin is het adres van de site: pas dat aan bij een eigen domein, net als `ADRES` in `app.js`.
+- `geo/fotos.json`: per project (`plaats|wegnummer|naam`) het adres van een foto op de bronpagina, met de hand uitgekozen. Hernoem je een project, pas dan ook de sleutel aan; `bouw.py` meldt een foto zonder project.
+- `plaatjes.py`: deelplaatjes (open graph, 1200x630) in `site/deel` per project, gemeente en weg, plus de iconen en `app.webmanifest`. Nodig: Pillow. Lettertype Overpass staat in `geo/font` (open licentie).
+- `paginas.py`: `site/project/`, `site/gemeente/`, `site/weg/`, `site/overzicht/` en `sitemap.xml`. Alleen standaard-Python. Een projectpagina stuurt door naar de kaart; LinkedIn en WhatsApp lezen er het deelplaatje.
+- `controle.py`: toont projecten die volgens hun planning al bezig of klaar zijn, en bronlinks die niet meer bestaan. Past niets aan: controleer de bron en wijzig het project zelf.
 - `geo/gemeenten.json`: gemeentegrenzen van CBS/Kadaster via PDOK, gemaakt door `kaartdata/gemeentegrenzen.py`. Vernieuw ze na een herindeling.
 - `site/kaart/routenet.json`: wegennet voor de routeplanner (snelweg t/m tertiaire wegen, met rijrichting) en de plaatsnamen, gemaakt uit de tegels door `kaartdata/routenet.py`. Laadt pas als iemand de routeplanner gebruikt.
 - `site/kaart/*.bin`: OpenStreetMap-tegels tot en met zoom 13. `n0` = zoom 0-8, `m-x-y` = zoom 9-11, `d-x-y` = zoom 12-13. `n0` bevat de lijst van alle pakketten.
@@ -43,12 +50,16 @@ Open `site/index.html` niet rechtstreeks: de kaartbestanden laden alleen via een
 - Op een computer zweeft het paneel (`#side`) over de kaart, met ruimte eromheen. De kaart loopt eronder door: `rand()` in `app.js` geeft de bedekte breedte en `setPadding` zorgt dat het midden en inzoomen kloppen. Reken daar altijd mee bij pop-ups, de deelafbeelding en nieuwe knoppen op de kaart (`--L` in `page.html`). Op de telefoon staat het paneel onder de kaart.
 - Het paneel is bewust compact: drie tabbladen (In de buurt, Route, Updates), daaronder projecten, wegwerk en de lijst.
 - Er zijn geen knoppen per gemeente meer: je typt een plaats. Alle invoervelden geven suggesties vanaf de eerste letter (`sug()` en `sugN()` in `app.js`), grote plaatsen eerst. Het gebied per gemeente volgt uit de projecten zelf; alleen de vier grote steden hebben een vast gebied (`VAST`).
+- De lijst volgt de kaart (`lijst()` in `app.js`): alleen projecten in beeld, en ingezoomd ook het wegwerk. Bij meer dan `KORT` projecten staat er een samenvatting met de vijf die als eerste starten, en een knop Toon alle. Klikt iemand een project aan in de lijst, dan blijft de lijst staan (`vast`) tot diegene de kaart zelf beweegt of een filter wijzigt. In de buurt, Route en zoeken tonen hun eigen volledige lijst.
+- Foto's in pop-ups: alleen een echt beeld van het project zelf, van de bronpagina die er al bij staat. Geen logo's, kaartjes, algemene plaatjes of persfoto's. Kopieer ze niet naar dit project: ze zijn van de bron en laden rechtstreeks van die site (`foto1()` in `app.js`). Foto klein houden, zodat planning en beschrijving zichtbaar blijven.
 - Rechtsboven (`#rb`): licht of donker (keuze staat in `localStorage` onder `thema`), Deel kaart en Export CSV.
 - Export CSV is alleen op aanvraag: de knop toont een melding met de huidige weergave en maakt bewust geen bestand. `AANVRAAG` in `app.js` is het contactadres; leeg betekent dat aanvragen nog niet kan. Een echte betaalmuur vraagt een server, want alles in deze site is openbaar.
 - De zoekbalk staat linksboven op de kaart en toont plaatsen en projecten. Hij filtert ook de kaart en de lijst.
 - Afspelen per jaar (`jaar`, `J0` en `J1` in `app.js`) gebruikt `j=[begin,eind]` uit `bouw.py`. Eind 0 betekent onbekend: het teken wordt dan na het startjaar vaag. Projecten zonder startjaar en gepauzeerde projecten doen niet mee. Lokale projecten zijn stippen zolang je niet bent ingezoomd.
 - Deel kaart (`foto()` in `app.js`) maakt in de browser een png van het beeld, met legenda, watermerk (`NAAM`, `ADRES`), datum en naamsvermelding. De tekens zijn HTML en worden door `teken()` nagetekend: pas die aan als de stijl van `.mk` verandert. De eigen locatie en cirkel van de bezoeker staan er bewust niet op. Het deelvenster toont de huidige url. De knoppen voor LinkedIn, X, e-mail en WhatsApp zijn gewone links met die url (geen `window.open` na wachten: dat blokkeren browsers). Op een computer wordt de afbeelding daarbij gekopieerd, want die diensten nemen geen afbeelding aan via een link; telefoons hebben een aparte knop voor het deelmenu.
-- Een open pop-up staat in de url: `#project=naam` (uit wegnummer, naam en gemeente, zie `slug` in `app.js`) of `#wegwerk=lengtegraad,breedtegraad`. Hernoem je een project, dan werkt een oude link niet meer. Zet de locatie van de bezoeker nooit in de url.
+- Een open pop-up staat in de url: `project/naam/` (uit wegnummer, naam en gemeente, zie `slug` in `app.js`) of `#wegwerk=lengtegraad,breedtegraad`. `#project=naam` blijft ook werken, en `#kaart=west,zuid,oost,noord` opent een gebied. Omdat het adres verandert, laadt `app.js` bestanden altijd via `BASIS`, nooit met een los relatief pad.
+- Klopt er iets niet: de link in de pop-up opent een ingevuld bericht op GitHub (openbaar). Met een adres in `MELD` in `app.js` wordt het een e-mail.
+- Hernoem je een project, dan werkt een oude link niet meer. Zet de locatie van de bezoeker nooit in de url.
 - In de buurt rekent alles uit in de browser. Stuur de locatie van de bezoeker nergens heen. Locatie werkt alleen op `localhost` en via https.
 - Werk op je route (`route()` in `app.js`) rekent alles uit in de browser. Gebruik geen externe routedienst en zet de route niet in de url of op de deelafbeelding. `langs()` bepaalt wat meetelt: een lijn moet een stuk meelopen met de route, bij Rijkswaterstaat ook in dezelfde rijrichting. Gemeentelijk werk telt niet mee op een stuk snelweg.
 - Updates: een gekozen gemeente vult het veld vanzelf in (`volgK()`) en geeft een knop Krijg updates over die gemeente. De e-mailknop is een link naar Feedrabbit met de feed al ingevuld; de bezoeker maakt daar zelf een account. De site verwerkt zelf geen e-mailadressen.
@@ -60,7 +71,7 @@ Open `site/index.html` niet rechtstreeks: de kaartbestanden laden alleen via een
 - Vierkant = weg, rond = ov. Elk project heeft een bronlink. Verzin geen startjaren.
 
 ## Bekende beperkingen
-- Stand: 29 december 2026. Alleen het wegwerk ververst zichzelf, en alleen zolang `start.py` draait. Online doet GitHub dat elk uur. Dat moet op de server, want NDW staat ophalen vanuit de browser niet toe (geen CORS).
+- Stand: 29 december 2026. Alleen het wegwerk ververst zichzelf, en alleen zolang `start.py` draait. Online doet GitHub dat een paar keer per dag; de gebruiker vindt dat genoeg. Dat moet op de server, want NDW staat ophalen vanuit de browser niet toe (geen CORS).
 - Het kabinet verwerkt de keuzes van oktober 2026 in de Voorjaarsnota van 2027. Controleer de startjaren daarna opnieuw.
 - Provinciale projecten zijn onvolledig, vooral in Zeeland, Drenthe, Friesland, Flevoland en Utrecht. De lokale projecten zijn een selectie: niet elke gemeente zet haar werk online en een deel van de sites weigert automatisch ophalen.
 - Een gemeente toevoegen: zet haar in `gemeenten.py`. De suggesties en lijstkop volgen vanzelf. Gebouwen en grachten zijn er alleen voor Amsterdam.

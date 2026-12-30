@@ -41,6 +41,10 @@ jobs:
           test -s site/index.html
       - name: RSS-feeds maken
         run: python3 rss.py
+      - name: Deelplaatjes en pagina's maken
+        run: |
+          python3 plaatjes.py
+          python3 paginas.py
       - uses: actions/upload-pages-artifact@v5
         with:
           path: site

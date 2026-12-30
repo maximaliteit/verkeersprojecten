@@ -151,6 +151,11 @@ input,select{width:100%;min-width:0;height:40px;padding:2px 10px 0;border:1px so
 .sg{position:relative;display:block;min-width:0}.sg ul{position:absolute;left:0;right:0;top:calc(100% + 4px);z-index:5;list-style:none;margin:0;padding:4px;background:var(--panel);border:1px solid var(--line);border-radius:8px;box-shadow:var(--sh2)}.sg li{display:flex;align-items:center;min-height:38px;padding:5px 10px 3px;border-radius:5px;font-weight:600;cursor:pointer}.sg li[aria-selected=true],.sg li:hover{background:var(--hov)}
 #nabij{display:grid;gap:8px}#nbf{display:grid;grid-template-columns:minmax(0,1fr) 104px;gap:8px}#nbs{margin:0;font-size:14px;line-height:1.4;color:var(--mut)}#nbs:empty{display:none}#nabij #nbp{padding:0;border:0;background:none}#nbp[hidden]{display:none}
 #stadb{display:flex;gap:8px}#stadb button{flex:1 1 auto}#sth{min-height:36px;padding:5px 12px 3px;border:1px solid var(--line);border-radius:8px;background:none;font-size:14px;font-weight:600;cursor:pointer}#sth:hover{background:var(--hov)}#csvd p{margin:0 0 10px}#csvd p:last-child{margin:0;color:var(--mut)}#csvd a{color:var(--act);font-weight:700}
+/* Lijst: samenvatting van wat in beeld is */
+.som{display:grid;gap:7px;padding:12px 16px 4px;font-size:14px;color:var(--mut)}.balk{display:flex;gap:2px;height:8px;border-radius:4px;overflow:hidden}.balk i{min-width:3px}.balk .b-x{background:var(--line)}.tus{padding:10px 16px 0;font-size:14px;font-weight:700}#list{padding-bottom:4px}
+/* Kleine foto in de pop-up */
+.pop .tk{display:flow-root;margin-top:8px}.pop .tk p{margin:0}.pop .ft{float:right;margin:3px -24px 4px 12px;border-radius:7px;overflow:hidden;background:var(--line);line-height:0}.pop .ft img{width:112px;height:84px;object-fit:cover}.pop .fb{color:var(--mut);font-size:13px}
+.pop .pk{display:flex;align-items:center;gap:14px;margin-top:10px}.pop .pk #pdeel{margin:0}.pop .fout{font-size:13.5px;color:var(--mut)}
 /* MapLibre basis */
 .maplibregl-map{overflow:hidden;position:relative;-webkit-tap-highlight-color:transparent}
 .maplibregl-canvas-container{position:absolute;inset:0}.maplibregl-canvas{position:absolute;left:0;top:0}
@@ -158,7 +163,7 @@ input,select{width:100%;min-width:0;height:40px;padding:2px 10px 0;border:1px so
 .maplibregl-marker{position:absolute;left:0;top:0;will-change:transform;cursor:pointer}
 .maplibregl-popup{position:absolute;left:0;top:0;z-index:30;display:flex;will-change:transform;pointer-events:none}
 .maplibregl-popup-tip{display:none}
-.maplibregl-popup-content{position:relative;pointer-events:auto;background:var(--panel);color:var(--fg);border:1px solid var(--line);border-radius:8px;box-shadow:0 6px 24px #0005;padding:16px 40px 14px 16px;max-height:min(410px,54vh);overflow:auto;font-size:15px;line-height:1.45}
+.maplibregl-popup-content{position:relative;pointer-events:auto;background:var(--panel);color:var(--fg);border:1px solid var(--line);border-radius:8px;box-shadow:0 6px 24px #0005;padding:16px 40px 14px 16px;max-height:min(445px,54vh);overflow:auto;font-size:15px;line-height:1.45}
 .maplibregl-popup-close-button{position:absolute;right:4px;top:4px;width:36px;height:36px;border:0;background:none;font-size:22px;color:var(--mut);cursor:pointer}
 .maplibregl-control-container{position:static}
 #zm{width:42px;margin-top:8px;pointer-events:auto;border:1px solid var(--line);border-radius:6px;overflow:hidden}
@@ -209,6 +214,9 @@ input,select{width:100%;min-width:0;height:40px;padding:2px 10px 0;border:1px so
   </div>
   <ul id="list"></ul>
   <div id="bar"><button type="button" id="nl">Lijst<svg class="ic" aria-hidden="true"><use href="#i-pijl"/></svg></button><details id="foot"><summary>Over deze kaart</summary>
+   <p>Liever een lijst? Bekijk het <a data-b="overzicht/" href="overzicht/">wegwerk per gemeente en per weg</a>.</p>
+   <p>Klopt er iets niet aan een project? In elke pop-up kun je dat doorgeven. Dat gaat via GitHub, en je bericht is daar openbaar.</p>
+   <p>Foto's in de pop-ups laden rechtstreeks van de website van de bron en zijn van die bron.</p>
    <p>De kaart toont grote projecten van het Rijk, ProRail en een deel van de provincies. Daarnaast staan er lokale projecten op van <span id="ngem"></span> gemeenten, uit hun eigen websites en verkeersbesluiten. Die verschijnen als je inzoomt. De lijst is niet compleet: niet elke gemeente zet haar werk online, en klein werk is weggelaten.</p>
    <p>Met Speel af per jaar zie je welke projecten in elk jaar bezig zijn. Een vaag teken betekent dat het werk is begonnen, maar dat het einde niet bekend is. Stippen zijn lokale projecten. Gepauzeerde projecten en projecten zonder startjaar doen niet mee.</p>
    <p>Het wegwerk komt uit de <a href="https://opendata.ndw.nu/" target="_blank" rel="noopener">open data van NDW</a>: actueel werk en werk voor de komende 30 dagen, gemeld door wegbeheerders in heel Nederland. Je ziet het als je inzoomt, zoekt of In de buurt gebruikt. Meldingen zonder hinder zijn weggelaten. Werk aan het spoor zit er niet bij. De filters voor startjaar, provincie en soort werk gelden alleen voor projecten.</p>

@@ -67,26 +67,31 @@ def feed(pad,titel,over,items,nu):
     adres=f'{SITE}rss/{pad}'
     x=f'<?xml version="1.0" encoding="UTF-8"?>\n<rss version="2.0" xmlns:atom="http://www.w3.org/2005/Atom"><channel><title>{escape(titel)}</title><link>{SITE}</link><atom:link href="{adres}" rel="self" type="application/rss+xml"/><description>{escape(over)}</description><language>nl</language><lastBuildDate>{format_datetime(datetime.fromtimestamp(nu*60,timezone.utc))}</lastBuildDate><ttl>60</ttl>\n'+'\n'.join(items)+'\n</channel></rss>\n'
     with open(os.path.join(UIT+'.nieuw',pad),'w',encoding='utf-8') as f:f.write(x)
-def maak(stil=False):
+def verdeel():
+    # Verdeelt wegwerk en projecten over gemeenten en wegen: {naam:(wegwerk,projecten)}. Ook gebruikt door paginas.py.
     o=lees(KAART,'wegwerk.json');P=lees(KAART,'projecten.json');grens=lees(HIER,'geo','gemeenten.json');G=Gemeenten(grens);W=Wegen(lees(HIER,'geo','refs.json'))
     gem={n:([],[]) for n in grens};weg={q:([],[]) for q in W.n}
     for d in P:
-        if d['a']:gem[d['a']][1].append(project(d))
+        if d['a']:gem[d['a']][1].append(d)
         for q in set(re.findall(r'\b[AN]\d+\b',d['r'])):
-            if q in weg:weg[q][1].append(project(d))
+            if q in weg:weg[q][1].append(d)
     for w in o['w']:
-        i=werk(w,o);g=G.bij(*w[3])
-        if g:gem[g][0].append(i)
+        g=G.bij(*w[3])
+        if g:gem[g][0].append(w)
         for q in{x.replace(' ','') for x in re.findall(r'\b[AN] ?\d{1,3}\b',w[0])}|W.bij((w[8] if len(w)>8 else 0) or []):
-            if q in weg:weg[q][0].append(i)
+            if q in weg:weg[q][0].append(w)
+    return o,gem,weg
+def maak(stil=False):
+    v=o,gem,weg=verdeel()
     shutil.rmtree(UIT+'.nieuw',ignore_errors=True);I=dict(gemeenten=[],wegen=[])
     for soort,B in(('gemeente',gem),('weg',weg)):
         os.makedirs(os.path.join(UIT+'.nieuw',soort))
         for n,(ww,pr) in B.items():
-            f=f'{soort}/{slug(n)}.xml';ww.sort(key=lambda i:-i[0])
+            f=f'{soort}/{slug(n)}.xml';ww=sorted((werk(w,o) for w in ww),key=lambda i:-i[0]);pr=[project(d) for d in pr]
             feed(f,f'{NAAM}: {n}',f"Wegwerk en projecten {'in' if soort=='gemeente' else 'op de'} {n}, nu en in de komende {o['dagen']} dagen.",[i for _,i in ww]+pr,o['t'])
             I['gemeenten' if soort=='gemeente' else 'wegen'].append([n,f,len(ww),len(pr)])
     with open(os.path.join(UIT+'.nieuw','lijst.json'),'w') as f:json.dump(I,f,ensure_ascii=False,separators=(',',':'))
     shutil.rmtree(UIT,ignore_errors=True);os.rename(UIT+'.nieuw',UIT)
     if not stil:print(len(gem),'gemeenten,',len(weg),'wegen; meldingen met gemeente',sum(len(v[0]) for v in gem.values()),'van',len(o['w']),'; met weg',sum(len(v[0]) for v in weg.values()))
+    return v
 if __name__=='__main__':maak()

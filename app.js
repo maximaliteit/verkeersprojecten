@@ -1,3 +1,5 @@
+// Adres van de site zonder project erachter: de adresbalk verandert als er een project open staat
+const BASIS=location.origin+location.pathname.replace(/index\.html$/,'');
 const $=s=>document.querySelector(s),esc=s=>s.replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 const B=[['nu','Al bezig','nu'],['geel','2027 t/m 2030','’27'],['oranje','2031 t/m 2034','’31'],['rood','2035 of later','’35'],['?','Nog niet bekend','?'],['x','Gepauzeerd','II']];
 const cls=b=>b==='?'?'q':b,small=()=>innerWidth<821;
@@ -20,7 +22,12 @@ const KIND={Aanleg:'Aanleg en uitbreiding',Onderhoud:'Onderhoud en vervanging',A
 const dt=(i,t)=>`<dt>${ic(i)}${t}</dt>`;
 // Op de telefoon dekt de pop-up de knop Deel kaart af, daarom staat er een in de pop-up zelf
 const pdeel=()=>`<button type="button" id="pdeel">${ic('deel')}Deel</button>`;
-const popHtml=d=>`<div class="pop k-${cls(d.b)}"><p class="kick">${tic(d.t)}${d.t==='ov'?'Ov-project':'Wegproject'} <b class="b-${cls(d.b)}">${B[d.o][1]}</b></p><h2>${title(d)}</h2><dl>${dt('kal','Start')}<dd>${esc(d.s)}</dd>${d.e?`${dt('vlag','Klaar')}<dd>${esc(d.e)}</dd>`:''}${dt('werk','Werk')}<dd>${KIND[d.k]}</dd>${dt('pin',d.a?'Plaats':'Provincie')}<dd>${esc(d.a||d.p)}</dd>${hier?`${dt('route',hier.rt?'Op je route':'Afstand')}<dd>${ver(d.km)}</dd>`:''}</dl><p>${esc(d.x)}</p><p><a href="${esc(d.src[1])}" target="_blank" rel="noopener">${esc(d.src[0])}</a></p>${pdeel()}</div>`;
+// Fout doorgeven: opent een ingevuld bericht op GitHub. Met een mailadres in MELD wordt het een e-mail (dat adres is dan openbaar).
+const MELD='',REPO='https://github.com/maximaliteit/verkeersprojecten';
+const meld=d=>{const n=(d.r?d.r+' ':'')+d.n+(d.a?' ('+d.a+')':''),t=encodeURIComponent('Klopt niet: '+n),b=encodeURIComponent(`Project: ${n}\nStart op de kaart: ${d.s}\nBron: ${d.src[1]}\n\nWat klopt er niet?\n`);return MELD?`mailto:${MELD}?subject=${t}&body=${b}`:`${REPO}/issues/new?title=${t}&body=${b}`};
+// Foto van de bronpagina, rechtstreeks van die site geladen. Lukt dat niet, dan verdwijnt hij.
+const foto1=d=>d.f?`<a class="ft" href="${esc(d.src[1])}" target="_blank" rel="noopener"><img src="${esc(d.f)}" alt="Beeld van ${esc(d.n)} op de bronpagina" width="112" height="84" decoding="async" referrerpolicy="no-referrer" onerror="const p=this.closest('.pop');p.querySelector('.fb').remove();this.parentNode.remove()"></a>`:'';
+const popHtml=d=>`<div class="pop k-${cls(d.b)}"><p class="kick">${tic(d.t)}${d.t==='ov'?'Ov-project':'Wegproject'} <b class="b-${cls(d.b)}">${B[d.o][1]}</b></p><h2>${title(d)}</h2><dl>${dt('kal','Start')}<dd>${esc(d.s)}</dd>${d.e?`${dt('vlag','Klaar')}<dd>${esc(d.e)}</dd>`:''}${dt('werk','Werk')}<dd>${KIND[d.k]}</dd>${dt('pin',d.a?'Plaats':'Provincie')}<dd>${esc(d.a||d.p)}</dd>${hier?`${dt('route',hier.rt?'Op je route':'Afstand')}<dd>${ver(d.km)}</dd>`:''}</dl><div class="tk">${foto1(d)}<p>${esc(d.x)}</p></div><p><a href="${esc(d.src[1])}" target="_blank" rel="noopener">${esc(d.src[0])}</a>${d.f?' <span class="fb">(bron en foto)</span>':''}</p><div class="pk">${pdeel()}<a class="fout" href="${esc(meld(d))}" target="_blank" rel="noopener">Klopt er iets niet?</a></div></div>`;
 
 /* ---------- kaartstijl ---------- */
 const mq=matchMedia('(prefers-color-scheme: dark)'),dark=()=>{const t=document.documentElement.dataset.theme;return t?t==='dark':mq.matches};
@@ -111,7 +118,7 @@ function style(){
 }
 let vt=false;const packs={};let have=new Set();
 // Een pakket is een index plus gezipte kaarttegels van OpenStreetMap.
-const pack=k=>packs[k]||(packs[k]=fetch('kaart/'+k+'.bin').then(r=>{if(!r.ok)throw Error(k);return r.arrayBuffer()}).then(b=>{const n=new DataView(b).getUint32(0,true);return{h:JSON.parse(new TextDecoder().decode(new Uint8Array(b,4,n))),b,o:4+n}}).catch(e=>{delete packs[k];throw e}));
+const pack=k=>packs[k]||(packs[k]=fetch(BASIS+'kaart/'+k+'.bin').then(r=>{if(!r.ok)throw Error(k);return r.arrayBuffer()}).then(b=>{const n=new DataView(b).getUint32(0,true);return{h:JSON.parse(new TextDecoder().decode(new Uint8Array(b,4,n))),b,o:4+n}}).catch(e=>{delete packs[k];throw e}));
 async function tile({url}){const[z,x,y]=url.slice(5).split('/').map(Number),k=z<9?'n0':z<12?`m-${x>>z-8}-${y>>z-8}`:`d-${x>>z-10}-${y>>z-10}`;
  if(k!=='n0'&&!have.has(k))return{data:new ArrayBuffer(0)};
  const p=await pack(k),e=p.h.t[z+'/'+x+'/'+y];if(!e)return{data:new ArrayBuffer(0)};
@@ -127,10 +134,36 @@ $('#tabs').onkeydown=e=>{const d={ArrowRight:1,ArrowLeft:-1}[e.key];if(!d)return
 /* ---------- lijst, filters en tekens ---------- */
 let vis=[],shown=[],onder=false;
 // Knop onderin: naar de lijst, of terug naar de filters als de lijst al in beeld is
-const lijstK=()=>{$('#nl').firstChild.textContent=onder?'Terug naar de filters':hier&&hier.rt?`Op je route: ${vis.length+WV.length}`:`Lijst: ${vis.length} ${vis.length===1?'project':'projecten'}`;$('#nl').classList.toggle('op',onder)};
-const kijk=()=>{const o=$('#ctl').getBoundingClientRect().bottom<60;if(o!==onder){onder=o;lijstK()}};addEventListener('scroll',kijk,{capture:true,passive:true});
+const lijstK=()=>{$('#nl').firstChild.textContent=onder?'Terug naar de filters':hier&&hier.rt?`Op je route: ${vis.length+WV.length}`:`Lijst: ${veel(LN,'project','projecten')}`;$('#nl').classList.toggle('op',onder)};
+const kijk=()=>{const s=small()?document.scrollingElement:$('#side'),o=$('#ctl').getBoundingClientRect().bottom<60||s.scrollTop>40&&s.scrollTop+s.clientHeight>=s.scrollHeight-4;if(o!==onder){onder=o;lijstK()}};addEventListener('scroll',kijk,{capture:true,passive:true});
 $('#nl').onclick=()=>{$(onder?'#kop':'#list').scrollIntoView({block:'start'});kijk()};
 const lineF=d=>({type:'Feature',properties:{i:d.i,b:cls(d.b),...(d.g?{g:1}:{}),...(d.t==='ov'?{o:1}:{}),...(vaag(d)?{v:1}:{})},geometry:{type:'MultiLineString',coordinates:d.l}});
+// De lijst volgt de kaart: alleen wat in beeld is. Bij In de buurt, een route of een zoekwoord staat alles erin wat past.
+// alles = uitgeklapt, vast = de lijst blijft even staan omdat iemand hem doorloopt.
+let alles=false,vast=false,lsl='',LN=0,LW=[];const KORT=12;
+const veel=(n,a,b)=>`${n} ${n===1?a:b}`;
+// Geeft een functie die zegt of een project of melding in het zichtbare deel van de kaart ligt
+function zicht(){if(!map)return()=>true;const e=map.getContainer(),a=map.unproject([rand(),0]),b=map.unproject([e.clientWidth,e.clientHeight]),in_=p=>p[0]>=a.lng&&p[0]<=b.lng&&p[1]<=a.lat&&p[1]>=b.lat;return d=>in_(d.c)||!!d.l&&d.l.some(l=>l.some(in_))}
+// Volgorde van starten uit de tekst van de startdatum. Zonder maand telt een project als later in dat jaar.
+const MD=[['januari',1],['februari',2],['maart',3],['april',4],['mei',5],['juni',6],['juli',7],['augustus',8],['september',9],['oktober',10],['november',11],['december',12],['begin',1.5],['voorjaar',4],['half',6.5],['medio',6.5],['na de zomer',9],['zomer',7],['najaar',10],['eind',11.5]];
+const wneer=d=>{const s=d.s.toLowerCase();let b=99,m=12.5;for(const[w,n]of MD){const i=s.indexOf(w);if(i>=0&&i<b){b=i;m=n}}const g=s.match(/\b(\d{1,2}) [a-z]/);return d.j[0]*12+m+(g&&b<99?g[1]/40:0)};
+function lijst(nieuw){const q=$('#zoek').value.trim(),R0=+$('#straal').value,volg=map&&!hier&&!q;if(volg&&vast)return;
+ const Z=volg?zicht():null,I=volg?shown.filter(Z):vis;LW=volg?(map.getZoom()>=WZ?WV.filter(Z):[]):WV;
+ const sl=volg?[I.map(d=>d.i),alles,wmax,wt,LW.map(d=>d.j)].join('|'):'';if(!nieuw&&sl===lsl)return;lsl=sl;LN=I.length;
+ const li=d=>`<li><button type="button" data-i="${d.i}"${cur===d?' aria-current="true"':''}>${mk(d)}<span><strong>${title(d)}</strong><small>${hier?ver(d.km)+' · ':''}Start: ${esc(d.s)}</small></span></button></li>`,kop=t=>`<li class="hd">${t}</li>`,R=I.filter(d=>!d.a),LA=STAD.map(s=>[s,I.filter(d=>d.a===s)]).filter(x=>x[1].length),
+  groep=()=>LA.map(([s,l])=>kop('Lokaal in '+s)+l.map(li).join('')).join('')+(LA.length&&R.length?kop('Rijk en regio'):'')+R.map(li).join(''),
+  nw=LW.length&&volg?`<button type="button" class="spring" data-spring="1">Naar wegwerk (${LW.length})</button>`:'';
+ let h;
+ if(hier)h=(vis.length?kop(`${vis.length} ${vis.length===1?'project':'projecten'} ${hier.rt?'op je route':`binnen ${R0} km, dichtstbij eerst`}${WV.length?`<button type="button" class="spring" data-spring="1">Naar wegwerk (${WV.length})</button>`:''}`)+vis.map(li).join(''):`<li class="none">${hier.rt?'Geen projecten op je route met deze filters.':`Geen projecten binnen ${R0} km met deze filters. Kies een grotere afstand.`}</li>`)+wlijst(R0);
+ else if(!volg)h=(I.length?groep():'<li class="none">Geen projecten met deze filters. Zet een startperiode aan of maak het zoekveld leeg.</li>')+(q.length>2?wlijst(0):'');
+ else{
+  h=kop(`${I.length?veel(I.length,'project','projecten'):'Geen projecten'} in beeld${alles&&I.length>KORT?'<button type="button" class="spring" data-alles="">Toon minder</button>':nw}`);
+  if(!I.length)h+=`<li class="none">${shown.length?'Versleep de kaart of zoom uit.':'Geen projecten met deze filters. Zet een startperiode aan.'}</li>`;
+  else if(I.length<=KORT||alles)h+=groep();
+  else{const T=B.map(b=>[b,I.filter(d=>d.b===b[0]).length]).filter(x=>x[1]),K=I.filter(d=>d.b!=='nu'&&d.b!=='x'&&d.j).sort((a,b)=>wneer(a)-wneer(b)).slice(0,5),N=K.length?K:I.slice(0,5);
+   h+=`<li class="som"><span class="balk" aria-hidden="true">${T.map(([b,n])=>`<i class="b-${cls(b[0])}" style="flex:${n}"></i>`).join('')}</span><span>${[['al bezig',['nu']],['nog te starten',['geel','oranje','rood']],['start onbekend',['?']],['gepauzeerd',['x']]].map(([s,k])=>[I.filter(d=>k.includes(d.b)).length,s]).filter(x=>x[0]).map(x=>x.join(' ')).join(', ')}</span></li>`+`<li class="tus">${K.length?'Starten als eerste':'Een greep uit het werk'}</li>`+N.map(li).join('')+`<li><button type="button" class="meer" data-alles="1">Toon alle ${I.length} projecten</button></li>`}
+  if(LW.length)h+=wlijst(0)}
+ $('#list').innerHTML=h;lijstK()}
 function draw(){
  const q=$('#zoek').value.trim().toLowerCase(),pr=$('#prov').value,so=$('#soort').value;
  const R0=hier&&hier.rt?1e6:+$('#straal').value,base=DATA.filter(d=>(hier?d.km<=R0:!d.a||lok.has(d.a)||q||jaar)&&(!jaar||loopt(d))&&(!typ||d.t===typ)&&(!pr||d.p.split(', ').includes(pr))&&(!so||d.k===so)&&(!q||(d.r+' '+d.n+' '+d.x+' '+d.p+(d.a?' '+d.a:'')).toLowerCase().includes(q)));
@@ -138,11 +171,8 @@ function draw(){
  vis=base.filter(d=>on.has(d.b)).sort((a,b)=>hier?a.km-b.km:STAD.indexOf(b.a)-STAD.indexOf(a.a)||a.o-b.o||(a.y||'').replace('>','').localeCompare((b.y||'').replace('>',''))||(a.t<b.t?1:a.t>b.t?-1:0)||a.i-b.i);
  shown=hier?vis:vis.filter(d=>!d.a||lok.has(d.a));
  wfilter(q,R0);
- const li=d=>`<li><button type="button" data-i="${d.i}"${cur===d?' aria-current="true"':''}>${mk(d)}<span><strong>${title(d)}</strong><small>${hier?ver(d.km)+' · ':''}Start: ${esc(d.s)}</small></span></button></li>`,R=vis.filter(d=>!d.a),kop=t=>`<li class="hd">${t}</li>`,
-  LA=STAD.map(s=>[s,vis.filter(d=>d.a===s)]).filter(x=>x[1].length);
- $('#list').innerHTML=hier?(vis.length?kop(`${vis.length} ${vis.length===1?'project':'projecten'} ${hier.rt?'op je route':`binnen ${R0} km, dichtstbij eerst`}${WV.length?`<button type="button" class="spring" data-spring="1">Naar wegwerk (${WV.length})</button>`:''}`)+vis.map(li).join(''):`<li class="none">${hier.rt?'Geen projecten op je route met deze filters.':`Geen projecten binnen ${R0} km met deze filters. Kies een grotere afstand.`}</li>`)+wlijst(R0)
-  :(vis.length?LA.map(([s,l])=>kop('Lokaal in '+s)+l.map(li).join('')).join('')+(LA.length&&R.length?kop('Rijk en regio'):'')+R.map(li).join(''):'<li class="none">Geen projecten met deze filters. Zet een startperiode aan of maak het zoekveld leeg.</li>')+(q.length>2?wlijst(0):'');
- lijstK();if(jaar){const n=vis.filter(d=>d.j[0]===jaar).length;const v=vis.filter(vaag).length;$('#ts').textContent=`${vis.length-v} bezig${jaar>J0?`, waarvan ${n} nieuw`:''}${v?`. Einde onbekend: ${v}`:''}`}
+ lijst(true);
+ if(jaar){const n=vis.filter(d=>d.j[0]===jaar).length;const v=vis.filter(vaag).length;$('#ts').textContent=`${vis.length-v} bezig${jaar>J0?`, waarvan ${n} nieuw`:''}${v?`. Einde onbekend: ${v}`:''}`}
  if(hier&&hier.rt)rstand();else if(hier){const r=$('#nbr');r.hidden=false;r.textContent=`Bekijk ${vis.length} ${vis.length===1?'project':'projecten'}${WV.length?` en ${WV.length} keer wegwerk`:''}`}
  if(!map)return;
  const s=new Set(shown);if(cur&&!s.has(cur))close();
@@ -163,7 +193,9 @@ let pop=null;
 function mark(d,v){if(!d)return;const e=d.el.firstChild;e.classList.toggle('on',v);d.el.style.zIndex=v?9:'';document.querySelectorAll('#list button').forEach(b=>{if(+b.dataset.i===d.i)v?b.setAttribute('aria-current','true'):b.removeAttribute('aria-current')})}
 // Wat open staat, staat ook in de url: #project=naam of #wegwerk=lengtegraad,breedtegraad (NDW heeft geen vaste nummers)
 const slug=d=>(d.r+' '+d.n+' '+(d.a||'')).toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'');
-const url=h=>{if(location.hash!==h)try{history.replaceState(null,'',location.pathname+location.search+h)}catch(e){}};
+// Een project krijgt een eigen adres (project/naam/): alleen dan zien LinkedIn en WhatsApp het deelplaatje. Die pagina's maakt paginas.py.
+const adres=(b,h)=>/^#project=/.test(h)?b+'project/'+h.slice(9)+'/':b+h;
+const url=h=>{const a=adres(BASIS,h);if(location.href!==a)try{history.replaceState(null,'',a)}catch(e){}};
 function close(){const p=pop;pop=null;mark(cur,false);cur=null;if(p){p.remove();url('')}}
 function open(d){close();cur=d;url('#project='+slug(d));mark(d,true);const o=d.off||[0,0];venster(d.c,popHtml(d),[o[0],o[1]-14])}
 // Breedte die het zwevende paneel aan de linkerkant van de kaart bedekt
@@ -245,7 +277,7 @@ $('#plaats').onchange=()=>plaats(false);$('#nbf').onsubmit=e=>{e.preventDefault(
 let GEV=[],BEH=[],wbezig=false,wfout=false;
 const dicht=d=>d.g<3,nu=()=>Date.now()/6e4;
 async function laadW(ook){if(wbezig||(WW&&!ook)||$('#wper').value==='uit')return;wbezig=true;
- try{const r=await fetch('kaart/wegwerk.json',{cache:'no-cache'});if(!r.ok)throw 0;const o=await r.json();if(o.t!==wt){wt=o.t;GEV=o.gevolg;BEH=o.beheer;WW=o.w.map((r,j)=>({j,n:r[0],k:r[1],g:r[2],c:r[3],b:BEH[r[4]],per:r[5],np:r[6],z:r[7],l:r[8]||null}));if(hier&&hier.rt)langs(WW,hier.rt);else if(hier)WW.forEach(d=>d.km=km(d,hier.p));wsl=''}wfout=false}
+ try{const r=await fetch(BASIS+'kaart/wegwerk.json',{cache:'no-cache'});if(!r.ok)throw 0;const o=await r.json();if(o.t!==wt){wt=o.t;GEV=o.gevolg;BEH=o.beheer;WW=o.w.map((r,j)=>({j,n:r[0],k:r[1],g:r[2],c:r[3],b:BEH[r[4]],per:r[5],np:r[6],z:r[7],l:r[8]||null}));if(hier&&hier.rt)langs(WW,hier.rt);else if(hier)WW.forEach(d=>d.km=km(d,hier.p));wsl=''}wfout=false}
  catch(e){if(!WW)wfout=true}
  wbezig=false;draw()}
 // Eerste tijdvak dat nog niet voorbij is. Einde 0 betekent: geen einddatum bekend.
@@ -266,8 +298,8 @@ function wan(d,kort){const p=vak1(d);if(!p)return'voorbij';const[a,b]=p,t=nu(),e
 function wstand(){const z=map?map.getZoom():0,u=$('#wper').value==='uit',oud=nu()-wt;
  $('#wstand').textContent=u?'':jaar?'Wegwerk staat uit tijdens het afspelen.':wfout?'Het wegwerk kon niet laden.':typ==='ov'?'Wegwerk staat uit bij de keuze Ov.':!hier&&z<WZ?'Zoom in om wegwerk op de kaart te zien.':!WW?'Wegwerk laden.':`Bijgewerkt op ${dag(wt)} om ${uur(wt)}.${oud>1440?' Dit is ouder dan een dag.':''}`}
 const wli=d=>`<li><button type="button" data-w="${d.j}"><span class="wd${dicht(d)?' vol':''}" aria-hidden="true"></span><span><strong>${esc(d.n)}</strong><small>${hier?ver(d.km)+' · ':''}${GEV[d.g]} · ${wan(d,1)}</small></span></button></li>`;
-function wlijst(R0){if(!WW||jaar||$('#wper').value==='uit'||typ==='ov')return'';const n=WV.length,p=hier&&hier.rt?' op je route':R0?` binnen ${R0} km`:' gevonden';
- return n?`<li class="hd" id="wkop" tabindex="-1">Wegwerk: ${n} ${n===1?'melding':'meldingen'}${p}</li>`+WV.slice(0,wmax).map(wli).join('')+(n>wmax?`<li><button type="button" class="meer" data-meer="1">Toon meer wegwerk</button></li>`:''):`<li class="hd">Wegwerk: geen meldingen${p}</li>`}
+function wlijst(R0){if(!WW||jaar||$('#wper').value==='uit'||typ==='ov')return'';const n=LW.length,p=hier&&hier.rt?' op je route':R0?` binnen ${R0} km`:$('#zoek').value.trim()?' gevonden':' in beeld';
+ return n?`<li class="hd" id="wkop" tabindex="-1">Wegwerk: ${n} ${n===1?'melding':'meldingen'}${p}</li>`+LW.slice(0,wmax).map(wli).join('')+(n>wmax?`<li><button type="button" class="meer" data-meer="1">Toon meer wegwerk</button></li>`:''):`<li class="hd">Wegwerk: geen meldingen${p}</li>`}
 const wHtml=L=>`<div class="pop k-ww"><p class="kick">${ic('kegel')}Wegwerk</p>${L.slice(0,5).map(d=>`<section><h2>${esc(d.n)}</h2><dl>${dt('kal','Wanneer')}<dd>${wan(d)}</dd>${dt('letop','Gevolg')}<dd>${GEV[d.g]}</dd>${dt('werk','Werk')}<dd>${d.k}</dd>${dt('stad','Beheerder')}<dd>${esc(d.b)}</dd>${hier?`${dt('route',hier.rt?'Op je route':'Afstand')}<dd>${ver(d.km)}</dd>`:''}</dl></section>`).join('')}${L.length>5?`<p>Hier zijn nog ${L.length-5} meldingen. Zoom verder in.</p>`:''}<p><a href="https://opendata.ndw.nu/" target="_blank" rel="noopener">NDW open data</a>, ${dag(wt)} ${uur(wt)}</p>${pdeel()}</div>`;
 function openW(L,c){close();url('#wegwerk='+L[0].c.join());venster(c||L[0].c,wHtml(L),[0,-10])}
 const wlaag=()=>{if(map&&map.getLayer('ww'))map.setLayerZoomRange('ww',hier?0:WZ,24)};
@@ -282,7 +314,7 @@ let O0=[4.72,52.275],SC=250000;
 function dec(s){const v=[],o=[];let n=0,sh=0;for(const c of s){const k=IX[c];n|=(k&31)<<sh;sh+=5;if(!(k&32)){v.push(n&1?-(n+1>>>1):n>>>1);n=sh=0}}let x=0,y=0;for(let i=0;i<v.length;i+=2){x+=v[i];y+=v[i+1];o.push([O0[0]+x/SC,O0[1]+y/SC])}return o}
 const poly=r=>({type:'Feature',properties:{},geometry:{type:'Polygon',coordinates:r.map(dec)}}),line=(s,p)=>({type:'Feature',properties:p||{},geometry:{type:'LineString',coordinates:dec(s)}}),pt=(x,y,p)=>({type:'Feature',properties:p,geometry:{type:'Point',coordinates:[O0[0]+x/SC,O0[1]+y/SC]}});
 let busy=0;const wait=t=>{busy+=t?1:-1;const l=$('#load');if(t)l.textContent=t;l.hidden=!busy};
-async function get(f,t){wait(t);try{const r=await fetch('kaart/'+f);if(!r.ok)throw 0;return await r.json()}catch(e){return null}finally{wait()}}
+async function get(f,t){wait(t);try{const r=await fetch(BASIS+'kaart/'+f);if(!r.ok)throw 0;return await r.json()}catch(e){return null}finally{wait()}}
 let aS=0,hS=0;
 async function amsterdam(){if(aS)return;aS=1;const b=await get('amsterdam.json','Straten van Amsterdam laden');if(!b){aS=0;return}
  O0=b.o;SC=b.s;const[x,y,X,Y]=b.bbox;
@@ -294,7 +326,7 @@ async function huizen(){if(hS)return;hS=1;const b=await get('gebouwen.json','Geb
 
 /* ---------- deel de kaart als afbeelding ---------- */
 // NAAM en ADRES staan in het watermerk en in de berichten. Op localhost verwijst de link naar de openbare site.
-const NAAM=$('#kop h1').textContent,ADRES=/^(localhost|127\.|\[)/.test(location.hostname)?'https://maximaliteit.github.io/verkeersprojecten/':location.origin+location.pathname.replace(/index\.html$/,'');
+const NAAM=$('#kop h1').textContent,ADRES=/^(localhost|127\.|\[)/.test(location.hostname)?'https://maximaliteit.github.io/verkeersprojecten/':BASIS;
 let png=null,pnaam='',purl='';
 // Tekent een icoon uit page.html op de afbeelding
 function icoon(g,n,x,y,m,kl){const s=document.getElementById('i-'+n);g.save();g.translate(x,y);g.scale(m/24,m/24);g.strokeStyle=kl;g.lineCap=g.lineJoin='round';s.querySelectorAll('path').forEach(p=>{g.lineWidth=+(p.getAttribute('stroke-width')||2.2);g.stroke(new Path2D(p.getAttribute('d')))});g.restore()}
@@ -350,7 +382,7 @@ const E_=encodeURIComponent,VIA={linkedin:['je bericht op LinkedIn',(t,u)=>'http
 const DB=()=>document.querySelectorAll('#deel .d2 button');
 let dv=0;
 async function deel(){if(!map)return;const n=++dv;if(klok)pauze();png=null;$('#dimg').hidden=true;DB().forEach(b=>b.disabled=true);$('#dtoe').hidden=true;
- LINK=ADRES+location.hash;$('#dl').value=LINK;const t=bericht();document.querySelectorAll('#deel .d4 a').forEach(a=>a.href=VIA[a.dataset.via][1](t,LINK));
+ LINK=adres(ADRES,cur?'#project='+slug(cur):location.hash);$('#dl').value=LINK;const t=bericht();document.querySelectorAll('#deel .d4 a').forEach(a=>a.href=VIA[a.dataset.via][1](t,LINK));
  ds('Afbeelding maken…');$('#deel').showModal();
  try{const b=await foto();if(n!==dv)return;png=b;const s=hierN&&{dataset:{s:hierN}};pnaam=[NAAM,s&&s.dataset.s,jaar||'',new Date().toLocaleDateString('sv-SE')].filter(Boolean).join('-').toLowerCase().normalize('NFD').replace(/[^a-z0-9-]+/g,'-').replace(/-+/g,'-')+'.png';
   if(purl)URL.revokeObjectURL(purl);purl=URL.createObjectURL(b);$('#dimg').src=purl;$('#dimg').hidden=false;DB().forEach(b=>b.disabled=false);const T=toestel();$('#dtoe').hidden=!T;ds(T?'De knoppen delen de link. Wil je de afbeelding meesturen, kies dan Deel afbeelding via een app.':'De knoppen delen de link en kopiëren de afbeelding, zodat je die in je bericht kunt plakken.')}
@@ -375,7 +407,7 @@ const RK=2**25,rlon=x=>x/RK*360-180,rlat=y=>Math.atan(Math.sinh(Math.PI*(1-2*y/R
 // Lengte van een eenheid in meters, op deze breedtegraad
 const reen=y=>40075016/RK*Math.cos(rlat(y)*Math.PI/180);
 // routenet.json is gemaakt door kaartdata/routenet.py: knopen en wegen als verschillen, in dezelfde letters als amsterdam.json
-function net(){return netb||(netb=(async()=>{wait('Wegennet laden');try{const r=await fetch('kaart/routenet.json');if(!r.ok)throw 0;const o=await r.json();
+function net(){return netb||(netb=(async()=>{wait('Wegennet laden');try{const r=await fetch(BASIS+'kaart/routenet.json');if(!r.ok)throw 0;const o=await r.json();
  const rd=s=>{let i=0;return{v(){let n=0,sh=0,k;do{k=IX[s[i++]];n|=(k&31)<<sh;sh+=5}while(k&32);return n&1?-(n+1>>>1):n>>>1},c(){return IX[s[i++]]}}};
  const N=o.n,M=o.m,X=new Float64Array(N),Y=new Float64Array(N),a=rd(o.k);let x=0,y=0;for(let i=0;i<N;i++){x+=a.v();y+=a.v();X[i]=o.o[0]+o.s*x;Y[i]=o.o[1]+o.s*y}
  const e=rd(o.e),A=new Int32Array(M),B_=new Int32Array(M),T=new Float32Array(M),L=new Float32Array(M),F=new Uint8Array(M),G=new Array(M),uit=new Int32Array(N+1),SN=[100,75,60,48,35];let p=0;
@@ -440,9 +472,9 @@ $('#rlijst').onclick=()=>$('#list').scrollIntoView({block:'start'});$('#rwis').o
 $('#rom').onclick=()=>{const a=$('#rvan').value,b=rv.van;$('#rvan').value=$('#rnaar').value;rv.van=rv.naar;$('#rnaar').value=a;rv.naar=b;route()};
 
 /* ---------- blijf op de hoogte: feeds van rss.py ---------- */
-let FD=null,fa='';const fbasis=location.protocol==='file:'?ADRES:location.origin+location.pathname.replace(/index\.html$/,'');
+let FD=null,fa='';const fbasis=location.protocol==='file:'?ADRES:BASIS;
 let fbez=null,fkeus='';const feeds=()=>FD?Promise.resolve():fbez||(fbez=haalF().finally(()=>fbez=null));
-const haalF=async()=>{try{const r=await fetch('rss/lijst.json',{cache:'no-cache'});if(!r.ok)throw 0;const o=await r.json();FD=new Map([...o.gemeenten,...o.wegen].map(f=>[naam0(f[0]),f]))}catch(e){$('#fs').textContent='De feeds konden niet laden. Probeer het later opnieuw.'}};
+const haalF=async()=>{try{const r=await fetch(BASIS+'rss/lijst.json',{cache:'no-cache'});if(!r.ok)throw 0;const o=await r.json();FD=new Map([...o.gemeenten,...o.wegen].map(f=>[naam0(f[0]),f]))}catch(e){$('#fs').textContent='De feeds konden niet laden. Probeer het later opnieuw.'}};
 async function volg(){await feeds();if(!FD)return;const t=$('#fz').value.trim(),f=FD.get(naam0(t))||FD.get(naam0(t).replace(/\s/g,''));$('#fu').hidden=!f;
  if(!f){$('#fs').textContent=t.length>1&&!document.activeElement.matches('#fz')?'Deze gemeente of weg is niet gevonden.':'Kies een gemeente of weg.';return}
  fa=fbasis+'rss/'+f[1];$('#fa').value=fa;
@@ -466,7 +498,7 @@ $('#th').onclick=()=>{const t=dark()?'light':'dark';document.documentElement.dat
 /* ---------- export naar CSV: alleen op aanvraag ---------- */
 // Vul hier een openbaar contactadres of formulier in (https://... of mailto:...). Leeg = aanvragen kan nog niet.
 const AANVRAAG='';
-$('#cs').onclick=()=>{const R=rand(),el=map&&map.getContainer(),in_=c=>{if(!map)return true;const p=map.project(c);return p.x>=R&&p.y>=0&&p.x<=el.clientWidth&&p.y<=el.clientHeight},p=shown.filter(d=>in_(d.c)).length,w=hier||map&&map.getZoom()>=WZ?WV.filter(d=>in_(d.c)).length:0;
+$('#cs').onclick=()=>{const Z=zicht(),p=shown.filter(Z).length,w=hier||map&&map.getZoom()>=WZ?WV.filter(Z).length:0;
  $('#csn').textContent=`Je huidige weergave: ${p} ${p===1?'project':'projecten'}${w?` en ${w} keer wegwerk`:''}.`;$('#csa').innerHTML=AANVRAAG?`<a href="${esc(AANVRAAG)}" target="_blank" rel="noopener">Vraag de export aan</a>`:'Aanvragen kan binnenkort.';$('#csvd').showModal()};
 $('#cx').onclick=()=>$('#csvd').close();$('#csvd').onclick=e=>{if(e.target===e.currentTarget)e.currentTarget.close()};
 
@@ -481,7 +513,7 @@ function moved(){if(hier||map.getZoom()>=WZ)laadW();wstand();const z=map.getZoom
  // Gebieden van buurgemeenten overlappen: alleen de dichtstbijzijnde licht op
  const af=s=>{const x=STEDEN[s].beeld;return Math.hypot((m.lng-(x[0]+x[2])/2)*.61,m.lat-(x[1]+x[3])/2)},hierin=z<LZ?[]:STAD.filter(s=>{const x=STEDEN[s].box;return m.lng>x[0]&&m.lng<x[2]&&m.lat>x[1]&&m.lat<x[3]}).sort((a,b)=>af(a)-af(b));
  const sg=hier?(hier.n&&FD&&FD.has(naam0(hier.n))?hier.n:''):hierin[0]||'';hierN=hierin[0]||'';$('#stadb').hidden=!sg;$('#sth').hidden=!!hier;$('#stv').textContent=sg?'Krijg updates over '+sg:'';$('#stv').dataset.n=sg;
- if(a&&z>=(vt?12.3:9.3))amsterdam();if(a&&z>=13.3)huizen();if(l.join()!==[...lok].join()){lok=new Set(l);draw()}}
+ if(a&&z>=(vt?12.3:9.3))amsterdam();if(a&&z>=13.3)huizen();if(l.join()!==[...lok].join()){lok=new Set(l);draw()}else lijst()}
 async function start(){
  if(!window.maplibregl){$('#load').hidden=false;$('#load').textContent='De kaart kon niet laden. De lijst werkt wel.';draw();return}
  draw();wait('Kaart laden');try{const p=await pack('n0');have=new Set(p.h.p);maplibregl.addProtocol('nl',tile);vt=true}catch(e){vt=false}wait();
@@ -495,7 +527,9 @@ async function start(){
   d.m=new maplibregl.Marker({element:el}).setLngLat(d.c);el.setAttribute('aria-label',(d.r?d.r+' ':'')+d.n);
   el.onclick=e=>{e.stopPropagation();$('#tip').hidden=true;open(d)};el.onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();e.stopPropagation();open(d)}};
   el.onmouseenter=()=>{const t=$('#tip'),m=$('#mapw').getBoundingClientRect(),r=el.getBoundingClientRect();t.textContent=(d.r?d.r+' ':'')+d.n;t.hidden=false;t.style.left=Math.max(rand()+4,Math.min(m.width-t.offsetWidth-4,r.left-m.left+r.width/2-t.offsetWidth/2))+'px';t.style.top=Math.max(4,r.top-m.top-t.offsetHeight-5)+'px'};el.onmouseleave=()=>$('#tip').hidden=true});
- map.on('zoomend',()=>{moved();spread()});map.on('moveend',moved);map.on('movestart',()=>$('#tip').hidden=true);
+ map.on('zoomend',()=>{moved();spread()});map.on('moveend',moved);map.on('movestart',e=>{if(e.originalEvent)vast=false});
+ for(const s of['pointerdown','keydown','input','change'])document.addEventListener(s,e=>{if(!e.target.closest||!e.target.closest('#list,.maplibregl-popup'))vast=false},true);
+ map.on('movestart',()=>$('#tip').hidden=true);
  const PL_=['stip','lijn','lijng','lokaal','lokaalg',...OVB.flatMap(b=>['lijnt-'+b,'lokaalt-'+b])];
  for(const l of PL_){map.on('mouseenter',l,()=>map.getCanvas().style.cursor='pointer');map.on('mouseleave',l,()=>map.getCanvas().style.cursor='')}
  // Klik op een lijn of wegwerk: ruim gebied, zodat het ook met een vinger lukt. Een project op dezelfde plek gaat voor.
@@ -515,12 +549,17 @@ async function start(){
   if(!w&&d.a&&map.getZoom()<LZ)map.jumpTo({center:d.c,zoom:LZ+.2});
   moved();w?openW([d]):open(d)};
  $('#list').onclick=e=>{const b=e.target.closest('button');if(!b)return;if(b.dataset.spring){naarW();return}
-  if(b.dataset.meer){const n=document.querySelectorAll('#list [data-w]').length;wmax+=30;draw();document.querySelectorAll('#list [data-w]')[n]?.focus();return}
+  if('alles' in b.dataset){alles=!!b.dataset.alles;vast=false;lijst(true);if(!alles)$('#list').scrollIntoView({block:'start'});const e=document.querySelector(alles?'#list [data-i]':'#list [data-alles]');e&&e.focus({preventScroll:true});kijk();return}
+  if(b.dataset.meer){vast=false;const n=document.querySelectorAll('#list [data-w]').length;wmax+=30;draw();document.querySelectorAll('#list [data-w]')[n]?.focus();return}
+  // Wie de lijst doorloopt houdt hem, ook al springt de kaart naar een project
+  vast=!hier;
   const w=b.dataset.w!==undefined,d=w?WW[b.dataset.w]:DATA[b.dataset.i];naar(d,w)};
  // Een link met een project of wegwerk opent dat meteen, ook als je de url zelf aanpast
- const uitUrl=async()=>{const h=location.hash,m=/^#(project|wegwerk)=(.+)$/.exec(h);if(!m){close();return}
+ const uitUrl=async()=>{const h=location.hash,m=/^#(project|wegwerk|kaart)=(.+)$/.exec(h);if(!m){close();return}
   if(m[1]==='project'){const d=DATA.find(d=>slug(d)===m[2].toLowerCase());if(d)naar(d);return}
-  const c=m[2].split(',').map(Number);if(c.length!==2||!c.every(Number.isFinite))return;
+  const c=m[2].split(',').map(Number);
+  if(m[1]==='kaart'){if(c.length===4&&c.every(Number.isFinite)){close();go([c.slice(0,2),c.slice(2)],{padding:30});moved();url('')}return}
+  if(c.length!==2||!c.every(Number.isFinite))return;
   close();map.jumpTo({center:c,zoom:15.5});laadW();for(let i=0;i<100&&!WW;i++)await new Promise(r=>setTimeout(r,100));if(!WW||location.hash&&location.hash!==h)return;const L=WW.filter(w=>w.c[0]===c[0]&&w.c[1]===c[1]);if(L.length)openW(L)};
  addEventListener('hashchange',uitUrl);
  const re=()=>map.setStyle(style(),{diff:false});mq.addEventListener('change',re);new MutationObserver(re).observe(document.documentElement,{attributes:true,attributeFilter:['data-theme']});
@@ -531,3 +570,5 @@ async function start(){
 // Ruimt op wat een eerdere proefversie met meldingen in de browser bewaarde
 try{localStorage.removeItem('meldingen')}catch(e){}
 start();
+
+document.querySelectorAll('a[data-b]').forEach(a=>a.href=BASIS+a.dataset.b);

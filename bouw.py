@@ -222,11 +222,18 @@ for c in std:
     if c[0]=='Almere Stad':c[0]='Almere'
 std.append(['Den Haag',4.300,52.078,550000]);std.sort(key=lambda c:-c[3])
 G=dict(wbuiten=json.load(open('geo/wbuiten.json')),water=json.load(open('geo/water_lo.json')),grens=adm['grens'],buiten=adm['buiten'],nweg=json.load(open('geo/nroads.json')),spoor=json.load(open('geo/nlrail.json')),steden=std)
+# Foto's van de bronpagina's: 'plaats|wegnummer|naam' -> adres van de afbeelding
+FOTO=json.load(open('geo/fotos.json'))
+for d in D:
+    f=FOTO.pop(f"{d.get('a') or ''}|{d.get('r') or ''}|{d['n']}",'')
+    if f:d['f']=f
+if FOTO:print('foto zonder project:',list(FOTO))
 J_=lambda o:json.dumps(o,ensure_ascii=False,separators=(',',':')).replace('</','<\\/')
-# Projecten voor rss.py: alleen wat in een feed komt
-json.dump([{k:d.get(k,'') for k in('r','n','a','s','e','k','x','t','src')} for d in D],open('site/kaart/projecten.json','w'),ensure_ascii=False,separators=(',',':'))
+# Projecten voor rss.py, plaatjes.py en paginas.py
+json.dump([{k:d.get(k,'') for k in('r','n','a','s','e','k','x','t','src','b','c','p')} for d in D],open('site/kaart/projecten.json','w'),ensure_ascii=False,separators=(',',':'))
 # Volledige HTML-pagina, zodat de map site/ op elke webserver werkt
-KOP='<!doctype html><html lang="nl"><head><meta charset="utf-8"><script>try{var t=localStorage.getItem("thema");if(t)document.documentElement.dataset.theme=t}catch(e){}</script><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="description" content="Kaart met wegwerk en ov-projecten in Nederland: wat er nu bezig is en wat er tot na 2030 aankomt."><meta property="og:type" content="website"><meta property="og:title" content="Wegwerkradar"><meta property="og:description" content="Kaart met wegwerk en ov-projecten in Nederland: wat er nu bezig is en wat er tot na 2030 aankomt."><style>:root{color-scheme:light}body{margin:0}[hidden]{display:none!important}</style></head><body>\n'
+from rss import SITE
+KOP='<!doctype html><html lang="nl"><head><meta charset="utf-8"><script>try{var t=localStorage.getItem("thema");if(t)document.documentElement.dataset.theme=t}catch(e){}</script><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="description" content="Kaart met wegwerk en ov-projecten in Nederland: wat er nu bezig is en wat er tot na 2030 aankomt."><meta property="og:type" content="website"><meta property="og:title" content="Wegwerkradar"><meta property="og:description" content="Kaart met wegwerk en ov-projecten in Nederland: wat er nu bezig is en wat er tot na 2030 aankomt."><meta property="og:site_name" content="Wegwerkradar"><meta property="og:url" content="'+SITE+'"><meta property="og:image" content="'+SITE+'deel/site.png"><meta property="og:image:width" content="1200"><meta property="og:image:height" content="630"><meta name="twitter:card" content="summary_large_image"><link rel="canonical" href="'+SITE+'"><link rel="icon" href="icoon-192.png"><link rel="apple-touch-icon" href="icoon-180.png"><link rel="manifest" href="app.webmanifest"><meta name="theme-color" content="#0b3f66"><style>:root{color-scheme:light}body{margin:0}[hidden]{display:none!important}</style></head><body>\n'
 try:
     t=open('page.html').read().replace('/*APP*/',open('app.js').read());open('site/index.html','w').write(KOP+t.replace('/*DATA*/','window.DATA='+J_(D)+';window.STEDEN='+J_(STEDEN)+';window.GEO='+J_(G)+';')+'\n</body></html>')
 except FileNotFoundError:pass
