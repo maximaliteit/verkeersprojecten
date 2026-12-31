@@ -90,8 +90,8 @@ function style(){
  add('aspoor','line','aspoor',{'line-color':c.rail,'line-width':z(10,1.2,16,4)},{},{minzoom:11});
  if(vt)for(let i=A0;i<L.length;i++)L[i].minzoom=Math.max(L[i].minzoom||0,13);
  else add('snel','line','snel',{'line-color':c.mot,'line-width':z(5,.9,10,2.4,14,6,18,18)},rnd);
- add('hier','fill','hier',{'fill-color':k?'#6db8ec':'#0b5c94','fill-opacity':.07});
- add('hierr','line','hier',{'line-color':k?'#6db8ec':'#0b5c94','line-width':1.5,'line-dasharray':[3,2]});
+ add('hier','fill','hier',{'fill-color':k?'#6db8ec':'#1c5488','fill-opacity':.07});
+ add('hierr','line','hier',{'line-color':k?'#6db8ec':'#1c5488','line-width':1.5,'line-dasharray':[3,2]});
  add('router','line','route',{'line-color':k?'#0f181e':'#fff','line-width':z(6,6,12,11,16,16)},rnd);add('route','line','route',{'line-color':k?'#6db8ec':'#1f78c8','line-width':z(6,3.5,12,7,16,11)},rnd);
  const vo=['case',['has','v'],.35,1],wk=k?'#d99bea':'#7a2a90';
  add('wwl','line','wwl',{'line-color':wk,'line-width':z(11,1.5,14,4,18,9),'line-opacity':['case',['get','d'],.85,.4]},rnd,{minzoom:11});
@@ -120,7 +120,7 @@ function style(){
  // Gekozen gemeente: alles erbuiten donkerder, met de grens als duidelijke lijn. Ligt over wegen en werk, onder de namen.
  add('gmask','fill','gmask',{'fill-color':k?'#000000':'#1c2b36','fill-opacity':k?.5:.36,'fill-antialias':false});
  add('gmlijnr','line','gmlijn',{'line-color':c.halo,'line-width':z(7,4,12,7),'line-opacity':.9},rnd);
- add('gmlijn','line','gmlijn',{'line-color':k?'#6db8ec':'#1c3f63','line-width':z(7,2,12,3.5)},rnd);
+ add('gmlijn','line','gmlijn',{'line-color':k?'#6db8ec':'#173a5e','line-width':z(7,2,12,3.5)},rnd);
  add('t-gracht','symbol','agracht',{'text-color':c.wt,'text-halo-color':c.water,'text-halo-width':1},{'symbol-placement':'line','text-field':['get','n'],'text-font':FT,'text-size':12},{minzoom:13.5});
  add('t-weg','symbol','aweg',halo,{'symbol-placement':'line','text-field':['get','n'],'text-font':FT,'text-size':z(13,11,18,16),'symbol-spacing':320,'text-max-angle':32},{minzoom:13,filter:['all',['!=',['get','n'],''],['step',['zoom'],['<=',['get','c'],3],14.3,['<=',['get','c'],5]]]});
  if(vt){const vl=(id,sl,paint,layout,o)=>L.push({id,type:'symbol',source:'nl','source-layer':sl,paint,layout,...o});
@@ -174,8 +174,15 @@ document.querySelectorAll('.aan').forEach(i=>i.onchange=()=>{zetA(i.dataset.k,i.
 let vis=[],shown=[],onder=false;
 // Knop onderin: naar de lijst, of terug naar de filters als de lijst al in beeld is
 const lijstK=()=>{$('#nl').firstChild.textContent=onder?'Terug naar de filters':hier&&hier.rt?`Op je route: ${vis.length+WV.length}`:AAN.pr?`Lijst: ${veel(LN,'project','projecten')}`:`Lijst: ${LS.length+LW.length} keer werk`;$('#nl').classList.toggle('op',onder)};
-const kijk=()=>{const s=small()?document.scrollingElement:$('#side'),o=$('#ctl').getBoundingClientRect().bottom<60||s.scrollTop>40&&s.scrollTop+s.clientHeight>=s.scrollHeight-4;if(o!==onder){onder=o;lijstK()}};addEventListener('scroll',kijk,{capture:true,passive:true});
-$('#nl').onclick=()=>{$(onder?small()?'#ctl':'#kop':'#list').scrollIntoView({block:'start'});kijk()};
+// Telefoon: het paneel klapt van onderen over de kaart uit. Op een computer doet dit niets.
+const open_=()=>$('#side').classList.contains('uit');
+function blad(a){if(!small()||open_()===a)return;const s=$('#side'),f=document.activeElement;s.classList.toggle('uit',a);$('#uit').setAttribute('aria-expanded',a);$('#uit span').textContent=a?'Kaart':'Opties';if(!a&&f&&s.contains(f)&&!f.closest('#bar'))f.blur();kijk()}
+$('#uit').onclick=()=>{const a=!open_();if(a)$('#side').scrollTop=0;blad(a)};
+document.addEventListener('keydown',e=>{if(e.key==='Escape'&&small()&&open_()&&!e.defaultPrevented&&!document.querySelector('dialog[open]')){blad(false);$('#uit').focus()}});
+// Op de telefoon blijft de kaart leeg: de knoppen van rechtsboven staan in het paneel, en Over deze kaart onder de lijst
+{const q=matchMedia('(max-width:820px)'),ph=$('#zoek').placeholder,z=()=>{const t=q.matches;(t?$('#side'):$('#bar')).append($('#foot'));t?$('#ctl').append($('#rb')):$('#ob').after($('#rb'));$('#zoek').placeholder=t?'Zoek een plaats op Wegwerkradar':ph};z();q.addEventListener('change',z)}
+const kijk=()=>{const s=$('#side'),o=(!small()||open_())&&($('#ctl').getBoundingClientRect().bottom<(small()?s.getBoundingClientRect().top+82:60)||s.scrollTop>40&&s.scrollTop+s.clientHeight>=s.scrollHeight-4);if(o!==onder){onder=o;lijstK()}};addEventListener('scroll',kijk,{capture:true,passive:true});
+$('#nl').onclick=()=>{blad(true);$(onder?small()?'#ctl':'#kop':'#list').scrollIntoView({block:'start'});kijk()};
 const lineF=d=>({type:'Feature',properties:{i:d.i,b:cls(d.b),...(d.g?{g:1}:{}),...(d.t==='ov'?{o:1}:{}),...(d.t==='fiets'?{f:1}:{}),...(vaag(d)?{v:1}:{})},geometry:{type:'MultiLineString',coordinates:d.l}});
 // De lijst volgt de kaart: alleen wat in beeld is. Bij In de buurt, een route of een zoekwoord staat alles erin wat past.
 // alles = uitgeklapt, vast = de lijst blijft even staan omdat iemand hem doorloopt.
@@ -279,7 +286,7 @@ function zres(){const q=naam0($('#zoek').value.trim()),u=$('#zr');if(!q){u.hidde
   pj=q.length<2?[]:DATA.filter(d=>naam0(d.r+' '+d.n+' '+(d.a||'')+' '+d.x).includes(q)).sort((a,b)=>naam0(b.r+' '+b.n).includes(q)-naam0(a.r+' '+a.n).includes(q)).slice(0,12);
  u.innerHTML=pl.map(n=>`<li><button type="button" data-p="${esc(n)}">${ic('pin')}<span><strong>${esc(n)}</strong><small>Ga naar deze plaats</small></span></button></li>`).join('')+pj.map(d=>`<li><button type="button" data-i="${d.i}">${tic(d.t)}<span><strong>${title(d)}</strong><small>${d.a?esc(d.a)+', start':'Start'}: ${esc(d.s)}</small></span></button></li>`).join('')||'<li class="none">Geen plaats of project gevonden.</li>';
  u.hidden=false;u.scrollTop=0}
-$('#zoek').addEventListener('focus',zres);
+$('#zoek').addEventListener('focus',()=>{blad(false);zres()});$('#speelm').onclick=()=>{blad(false);if(!klok)$('#speel').click()};
 $('#lb').addEventListener('keydown',e=>{const K=[...document.querySelectorAll('#zr button')],i=K.indexOf(document.activeElement);
  if(e.key==='Escape'){$('#zr').hidden=true;$('#zoek').focus();$('#zr').hidden=true}else if($('#zr').hidden)return;
  else if(e.key==='ArrowDown'&&K[i+1]){e.preventDefault();K[i+1].focus()}else if(e.key==='ArrowUp'&&i>=0){e.preventDefault();(K[i-1]||$('#zoek')).focus()}
@@ -314,14 +321,14 @@ let vraag=0;
 function locatie(){const n=++vraag,fout=t=>{if(n===vraag)nbs(t+' Kies een plaats of gebruik het midden van de kaart.')};
  if(!navigator.geolocation||!isSecureContext)return fout('Je locatie is hier niet beschikbaar.');
  nbs('Je locatie opvragen. Je browser vraagt om toestemming.');
- navigator.geolocation.getCurrentPosition(r=>{if(n===vraag){$('#plaats').value='';kies([r.coords.longitude,r.coords.latitude],'je locatie')}},e=>fout(e.code===1?'Je browser deelt je locatie niet.':'Je locatie is niet gevonden.'),{timeout:12000,maximumAge:300000})}
+ navigator.geolocation.getCurrentPosition(r=>{if(n===vraag){$('#plaats').value='';kies([r.coords.longitude,r.coords.latitude],'je locatie');if(hier)blad(false)}},e=>fout(e.code===1?'Je browser deelt je locatie niet.':'Je locatie is niet gevonden.'),{timeout:12000,maximumAge:300000})}
 function stop(){vraag++;hier=null;rleeg();$('#nbp').hidden=$('#nbr').hidden=true;nbs('');$('#plaats').value='';if(hm)hm.remove();put('hier',E);close();wlaag();if(map)moved();draw()}
 const PL=new Map(GEO.steden.map(c=>[c[0].toLowerCase(),c]));
 function plaats(vast){const q=$('#plaats').value.trim().toLowerCase();if(!q)return;const c=PL.get(q)||(vast&&[...PL.values()].find(c=>c[0].toLowerCase().startsWith(q)));if(c){if(hier&&hier.n===c[0])return;vraag++;kies([c[1],c[2]],'het midden van '+c[0]);$('#plaats').value=hier.n=c[0];onthoud(c[0]);volgK(c[0]).then(()=>map&&moved())}else if(vast){nbs('Deze plaats staat niet in de lijst. Kies een grotere plaats in de buurt.')}}
 $('#nbk').onclick=()=>{$('#nbp').hidden=false;locatie()};
 $('#nbx').onclick=()=>{stop();$('#nbk').focus()};$('#straal').onchange=toon;$('#nbr').onclick=()=>$('#list').scrollIntoView({block:'start'});
-$('#nbm').onclick=()=>{if(!map)return;vraag++;const c=map.getCenter();$('#plaats').value='';kies([c.lng,c.lat],'het midden van de kaart')};
-$('#plaats').onchange=()=>plaats(false);$('#nbf').onsubmit=e=>{e.preventDefault();plaats(true)};
+$('#nbm').onclick=()=>{if(!map)return;vraag++;const c=map.getCenter();$('#plaats').value='';kies([c.lng,c.lat],'het midden van de kaart');blad(false)};
+$('#plaats').onchange=()=>plaats(false);$('#nbf').onsubmit=e=>{e.preventDefault();plaats(true);if(hier&&hier.n===$('#plaats').value)blad(false)};
 
 /* ---------- wegwerk van NDW, klaargezet door wegwerk.py ---------- */
 let GEV=[],BEH=[],wbezig=false,wfout=false;
@@ -418,7 +425,9 @@ function teken(g,el,d,o){const Q=e=>(d.t==='fiets'?[w/2,w*.15,w/2,w*.15]:[R,R,R,
  icoon(g,TI[d.t],I.left-o.left,I.top-o.top,I.width,s.color);g.restore()}
 // Wacht tot alle kaartdelen er zijn en geeft het canvas terug op het moment dat het beeld vers getekend is
 const vers=f=>new Promise((ok,nee)=>{const t=setTimeout(()=>nee(new Error('te laat')),15000),klaar=()=>{map.once('render',()=>{clearTimeout(t);try{ok(f(map.getCanvas()))}catch(e){nee(e)}});map.triggerRepaint()};map.once('idle',klaar);map.triggerRepaint()});
+const LOGO=new Image();
 async function foto(){
+ if(!LOGO.src)LOGO.src=BASIS+'logo.svg';try{await LOGO.decode()}catch(e){}
  const R=rand(),W=map.getContainer().clientWidth-R,H=map.getContainer().clientHeight,pr0=map.getPixelRatio(),pr=Math.max(2,Math.min(3,pr0)),h0=src.hier,r0=src.route,css=getComputedStyle(document.documentElement),V=n=>css.getPropertyValue(n).trim(),F='Overpass,"Segoe UI",system-ui,sans-serif';
  await document.fonts.ready;
  // Legenda: alleen wat er in beeld is
@@ -439,7 +448,7 @@ async function foto(){
  if(jaar){g.font='800 30px '+F;const w=g.measureText(jaar).width;dicht(12,12,w+28,46,8);g.fillStyle=T;midden(g,String(jaar),26+w/2,35)}
  // Watermerk: logo, naam en adres
  const adr=ADRES.replace(/^https?:\/\//,'').replace(/\/$/,'');g.font='600 11.5px '+F;const wa=g.measureText(adr).width;g.font='800 19px '+F;const wn=g.measureText(NAAM).width,ww=Math.min(W-24,58+Math.max(wa,wn)+14),y=H-24-12-48;
- dicht(12,y,ww,48,9);g.fillStyle='#f2c314';vak4(g,19,y+9,42,30,7);g.fill();icoon(g,'weg',22.500,y+15.500,17,'#231c00');icoon(g,'trein',40.500,y+15.500,17,'#231c00');
+ dicht(12,y,ww,48,9);if(LOGO.naturalWidth)g.drawImage(LOGO,21,y+5,38,38);
  g.fillStyle=T;g.font='800 19px '+F;g.fillText(NAAM,70,y+25);g.fillStyle=V('--mut');g.font='600 11.5px '+F;g.fillText(adr,70,y+40,W-24-72);
  // Datum en verplichte naamsvermelding van de kaartgegevens
  const at=new Date().toLocaleDateString('nl-NL',{day:'numeric',month:'long',year:'numeric'})+'  © OpenMapTiles © OpenStreetMap';g.font='500 11px '+F;const wt_=g.measureText(at).width;g.fillStyle=P;g.fillRect(W-wt_-16,H-20,wt_+16,20);g.fillStyle=V('--mut');g.fillText(at,W-wt_-8,H-6);
@@ -564,7 +573,7 @@ async function route(){const b=$('#rgo');b.disabled=true;pikuit();document.query
   zetG(null);if(jaar){jaar=0;pauze()}if(hier)stop();{const t=tr?'ov':'weg';aanT(t)?zetT(t,true):zetS(t,true)}$('#zoek').value='';zetP();
   const rt=baan(w);rt.ov=tr;if(!(rt.km>.05)){fout('Het begin en eind liggen te dicht bij elkaar.');return}
   hier={p:q[0],rt};langs(DATA,rt);if(tr){if(SP)langs(SP,rt)}else if(WW)langs(WW,rt);Object.values(pm).forEach(m=>m.remove());pm={};wmax=30;
-  if(map){if(small())$('#mapw').scrollIntoView({block:'start'});close();wlaag();put('route',fc([{type:'Feature',properties:{},geometry:{type:'LineString',coordinates:rt.l}}]));
+  if(map){blad(false);close();wlaag();put('route',fc([{type:'Feature',properties:{},geometry:{type:'LineString',coordinates:rt.l}}]));
    rm=q.map((c,i)=>{const e=document.createElement('div');e.className='rm';e.textContent=i===0?'A':i===q.length-1?'B':'·';return new maplibregl.Marker({element:e}).setLngLat(i===0?rt.l[0]:i===q.length-1?rt.l[rt.l.length-1]:c).addTo(map)});
    const x=rt.l.map(c=>c[0]),y=rt.l.map(c=>c[1]);go([[Math.min(...x),Math.min(...y)],[Math.max(...x),Math.max(...y)]]);moved()}
   if(!tr)laadW();draw();
@@ -574,7 +583,7 @@ const zetP=()=>{$(wijze==='trein'?'#sper':'#wper').value=$('#rper').value};
 function pikuit(){pik=null;if(vm){vm.remove();vm=null}$('#map').classList.remove('pik');document.querySelectorAll('[data-pik]').forEach(b=>b.setAttribute('aria-pressed','false'));if($('#load').dataset.pik){delete $('#load').dataset.pik;$('#load').hidden=!busy}}
 $('#rf').onsubmit=e=>{e.preventDefault();route()};
 $('#rf').addEventListener('focusin',()=>net().catch(()=>{}));
-$('#rf').addEventListener('click',e=>{const b=e.target.closest('[data-pik]');if(!b||!map)return;const k=b.dataset.pik;if(pik===k)return pikuit();pikuit();close();pik=k;b.setAttribute('aria-pressed','true');$('#map').classList.add('pik');const l=$('#load');net().catch(()=>{});l.textContent=`${small()?'Tik':'Klik'} op een ${wijze==='trein'?'spoorlijn':'weg'}`;l.dataset.pik=1;l.hidden=false;if(small())$('#mapw').scrollIntoView({block:'start'})});
+$('#rf').addEventListener('click',e=>{const b=e.target.closest('[data-pik]');if(!b||!map)return;const k=b.dataset.pik;if(pik===k)return pikuit();pikuit();close();pik=k;b.setAttribute('aria-pressed','true');$('#map').classList.add('pik');const l=$('#load');net().catch(()=>{});l.textContent=`${small()?'Tik':'Klik'} op een ${wijze==='trein'?'spoorlijn':'weg'}`;l.dataset.pik=1;l.hidden=false;blad(false)});
 // Punt kiezen: het klikt vast op de dichtstbijzijnde weg of spoorlijn. Een stip loopt mee met de muis.
 {let neer=null,bz=0;const m=$('#map'),bol=c=>{const e=document.createElement('div');e.className=c;return new maplibregl.Marker({element:e})};
  const pak=async e=>{const r=map.getContainer().getBoundingClientRect(),x=e.clientX-r.left,y=e.clientY-r.top,c=map.unproject([x,y]),N=await net(),z=map.getZoom();
@@ -585,7 +594,7 @@ $('#rf').addEventListener('click',e=>{const b=e.target.closest('[data-pik]');if(
  m.addEventListener('click',async e=>{if(!pik||!neer||Math.hypot(e.clientX-neer[0],e.clientY-neer[1])>8)return;e.stopPropagation();e.preventDefault();const k=pik;let h;try{h=await pak(e)}catch(x){pikuit();rs('De lijnen konden niet laden. Probeer het opnieuw.');return}
   if(pik!==k)return;if(!h){$('#load').textContent=`${small()?'Tik':'Klik'} dichter bij een ${wijze==='trein'?'spoorlijn':'weg'}`;return}
   NET=await net();pikuit();const t=noem(h.p,h.f);rv[k]={p:h.p,t,w:wijze};$('#r'+k).value=t;if(pm[k])pm[k].remove();pm[k]=bol('vang').setLngLat(h.p).addTo(map);
-  if($('#rvan').value.trim()&&$('#rnaar').value.trim())route();else{const n=k==='van'?'naar':'van';rs(`Punt gekozen: ${t}. Kies nu ook ${n==='naar'?'waar je naartoe gaat':'waar je vertrekt'}.`);if(small())$('#rk').scrollIntoView({block:'start'});$('#r'+n).focus({preventScroll:true})}},true);
+  if($('#rvan').value.trim()&&$('#rnaar').value.trim())route();else{const n=k==='van'?'naar':'van';rs(`Punt gekozen: ${t}. Kies nu ook ${n==='naar'?'waar je naartoe gaat':'waar je vertrekt'}.`);blad(true);if(small())$('#rk').scrollIntoView({block:'start'});$('#r'+n).focus({preventScroll:true})}},true);
  document.addEventListener('keydown',e=>{if(e.key==='Escape'&&pik)pikuit()})}
 $('#rper').onchange=()=>{if(hier&&hier.rt){zetP();if(!hier.rt.ov)laadW();draw()}};
 for(const[i,w]of[['#wper','weg'],['#sper','trein']])$(i).addEventListener('change',()=>{if(wijze===w)$('#rper').value=$(i).value});
@@ -612,7 +621,7 @@ async function volgK(n){fkeus=n;await feeds();if(fkeus===n&&FD&&FD.has(naam0(n))
 $('#fz').addEventListener('focus',feeds);$('#fz').oninput=$('#fz').onchange=()=>{fkeus='';volg()};$('#fa').onfocus=e=>e.target.select();
 $('#fk2').onclick=async()=>{try{await navigator.clipboard.writeText(fa);$('#fs').textContent='Het adres is gekopieerd. Plak het in je RSS-lezer.'}catch(e){$('#fa').focus();$('#fa').select()}};
 
-sug('plaats',()=>GEO.steden.map(c=>c[0]),()=>plaats(true));
+sug('plaats',()=>GEO.steden.map(c=>c[0]),()=>{plaats(true);if(hier)blad(false)});
 sug('fz',async()=>{await feeds();return FD?[...FD.values()].map(f=>f[0]):[]},()=>{fkeus='';volg()});
 VELD.forEach(k=>sug('r'+k,async()=>wijze==='trein'?GEO.stations.map(s=>s[0]):[...[...(await net()).pl.values()].map(p=>p[0]),...GEO.stations.map(s=>'Station '+s[0])],0,n=>wijze==='trein'||n.startsWith('Station ')?'trein':'pin'));
 
@@ -670,11 +679,11 @@ async function start(){
  map.on('styleimagemissing',e=>steken(e.id));
  map.on('style.load',()=>{for(const n in src)if(n!=='steden'&&src[n]!==E)map.getSource(n).setData(src[n]);wlaag();infra()});
  $('#zi').onclick=()=>map.zoomIn();$('#zo').onclick=()=>map.zoomOut();
- $('#sth').onclick=()=>{zetG(null);if(hier)stop();close();home()};
+ $('#sth').onclick=()=>{blad(false);zetG(null);if(hier)stop();close();home()};
  $('#zr').onclick=e=>{const b=e.target.closest('button');if(!b)return;$('#zr').hidden=true;
   if(b.dataset.p){zetG(null);if(hier)stop();close();const n=b.dataset.p;volgK(n);onthoud(n);const s=STEDEN[n],c=GEO.steden.find(c=>c[0]===n);$('#zoek').value='';c?map.jumpTo({center:[c[1],c[2]],zoom:LZ+1.2}):go([s.beeld.slice(0,2),s.beeld.slice(2)],{padding:4});draw();moved();return}
   naar(DATA[b.dataset.i])};
- const naar=(d,w)=>{if(small())$('#mapw').scrollIntoView({block:'start'});if(w)zetA(w==='s'?'sp':'wg',true);if(!w&&!vis.includes(d)){zetA('pr',true);zetT(d.t,true);$('#prov').value=$('#soort').value='';B.forEach(x=>on.add(x[0]));if(hier)stop();if(jaar&&!loopt(d)){jaar=0;pauze()}draw()}
+ const naar=(d,w)=>{blad(false);if(w)zetA(w==='s'?'sp':'wg',true);if(!w&&!vis.includes(d)){zetA('pr',true);zetT(d.t,true);$('#prov').value=$('#soort').value='';B.forEach(x=>on.add(x[0]));if(hier)stop();if(jaar&&!loopt(d)){jaar=0;pauze()}draw()}
   close();
   if(d.l){const p=d.l.flat(),x=p.map(c=>c[0]),y=p.map(c=>c[1]);go([[Math.min(...x),Math.min(...y)],[Math.max(...x),Math.max(...y)]],{maxZoom:w==='s'?12:w?15.5:d.a?14.5:11.5})}else map.jumpTo({center:d.c,zoom:w==='s'?11:w?15.5:d.a?14.5:11});
   if(!w&&d.a&&map.getZoom()<LZ)map.jumpTo({center:d.c,zoom:LZ+.2});
@@ -690,7 +699,7 @@ async function start(){
  // Een link met een project of wegwerk opent dat meteen, ook als je de url zelf aanpast
  const uitUrl=async()=>{const h=location.hash,m=/^#(project|wegwerk|spoorwerk|kaart|gemeente)=(.+)$/.exec(h);if(!m){zetG(null);close();return}
   if(m[1]==='gemeente'){const s=m[2].toLowerCase();if(!/^[a-z0-9-]+$/.test(s))return;let g;try{const r=await fetch(BASIS+'kaart/grens/'+s+'.json');if(!r.ok)throw 0;g=await r.json()}catch(e){return}if(location.hash!==h)return;
-   GM=null;close();if(hier)stop();zetG({...g,s});const p=g.g.flat(2),x=p.map(c=>c[0]),y=p.map(c=>c[1]);go([[Math.min(...x),Math.min(...y)],[Math.max(...x),Math.max(...y)]],{padding:small()?{top:104,bottom:76,left:16,right:56}:{top:56,bottom:84,left:24,right:24}});url('');moved();return}
+   GM=null;close();if(hier)stop();zetG({...g,s});const p=g.g.flat(2),x=p.map(c=>c[0]),y=p.map(c=>c[1]);go([[Math.min(...x),Math.min(...y)],[Math.max(...x),Math.max(...y)]],{padding:small()?{top:112,bottom:34,left:16,right:16}:{top:56,bottom:84,left:24,right:24}});url('');moved();return}
   if(m[1]==='project'){const d=DATA.find(d=>slug(d)===m[2].toLowerCase());if(d)naar(d);return}
   if(m[1]==='spoorwerk'){for(let i=0;i<100&&!SP&&!sfout;i++)await new Promise(r=>setTimeout(r,100));const d=(SP||[]).find(d=>d.id===m[2]);if(d&&location.hash===h){naar(d,'s');draw()}return}
   const c=m[2].split(',').map(Number);

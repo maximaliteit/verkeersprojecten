@@ -5,7 +5,7 @@ from concurrent.futures import ProcessPoolExecutor
 from PIL import Image,ImageColor,ImageDraw,ImageFont
 from rss import HIER,KAART,NAAM,SITE,lees,slug
 UIT=os.path.join(HIER,'site','deel');Z=2;W,H=1200,630     # Z = eerst twee keer zo groot tekenen, voor gladde randen
-KOP,GEEL,INKT,GRIJS,LUCHT='#0b3f66','#f2c314','#13232e','#526672','#eef3f6'
+KOP,GEEL,INKT,GRIJS,LUCHT='#173a5e','#f2c314','#13232e','#526672','#eef3f6'
 KL={'nu':('#23935a','#fff','Al bezig'),'geel':('#f2c314','#231c00','Start t/m 2030'),'oranje':('#ec7a13','#231000','Start 2031 t/m 2034'),'rood':('#c4232b','#fff','Start in 2035 of later'),'?':('#6b7b85','#fff','Start onbekend'),'x':('#6b7b85','#fff','Gepauzeerd')}
 _f={}
 def F(d,n):
@@ -26,8 +26,10 @@ def icoon(d,soort,x,y,g,kleur,dik=2.7):
     else:
         (a,b),(c,e)=P((5-dik/2,3-dik/2),(19+dik/2,17+dik/2));d.rounded_rectangle([a,b,c,e],radius=4*k,outline=kleur,width=w)
         for l in(((5,10.5),(19,10.5)),((8.5,17),(6,21)),((15.5,17),(18,21))):lijn(*l)
-def logo(d,x,y,h):
-    d.rounded_rectangle([x,y,x+h*1.62,y+h],radius=h*.2,fill=GEEL);g=h*.62;icoon(d,'weg',x+h*.16,y+h*.19,g,'#1a1a1a');icoon(d,'trein',x+h*.84,y+h*.19,g,'#1a1a1a')
+ORANJE='#f07d14'
+def logo(im,x,y,h):
+    # geo/logo-rand.png komt uit kaartdata/logo.py
+    g=Image.open(os.path.join(HIER,'geo','logo-rand.png')).convert('RGBA').resize((h,h),Image.LANCZOS);im.paste(g,(x,y),g)
 def tekst(d,x,y,t,f,kleur,anker='ls'):d.text((x*Z,y*Z),t,font=f,fill=kleur,anchor=anker)
 def regels(t,f,b):
     r=['']
@@ -57,15 +59,17 @@ def basis(om):
                 for e in q[1:]:
                     if 4.6<e[0][0]<6 and 52.2<e[0][1]<53.2:d.polygon([op(p) for p in e],fill='#fff')     # eilanden in het IJsselmeer
         for r in om:d.line([op(p) for p in r],fill='#b9c8d1',width=2*Z)
-        d.rectangle([0,0,W*Z,116*Z],fill=KOP);logo(d,56*Z,26*Z,64*Z);tekst(d,182,76,NAAM,F(800,50),'#fff')
-        for x in range(0,W,64):d.rectangle([x*Z,107*Z,(x+36)*Z,111*Z],fill='#ffffffb0')
+        d.rectangle([0,0,W*Z,116*Z],fill=KOP);logo(im,56*Z,13*Z,82*Z);f=F(800,50);tekst(d,156,73,NAAM[:7],f,'#fff');tekst(d,156+f.getlength(NAAM[:7])/Z,73,NAAM[7:],f,'#ff9a3d')
+        d.rectangle([0,107*Z,W*Z,116*Z],fill='#fff')
+        for x in range(-12,W,40):d.polygon([(a*Z,b*Z) for a,b in((x,116),(x+20,116),(x+27,107),(x+7,107))],fill=ORANJE)
         _basis=im
     return _basis.copy()
 def bewaar(im,pad):
     # 96 kleuren houdt het bestand klein; de vaste kleuren zetten we daarna precies goed
     q=im.resize((W,H),Image.LANCZOS).quantize(96,method=Image.Quantize.MAXCOVERAGE,dither=Image.Dither.NONE);p=q.getpalette()
-    for k in(LUCHT,KOP,'#ffffff',INKT,GEEL):
-        k=ImageColor.getrgb(k);n=min(range(0,len(p),3),key=lambda i:sum((p[i+c]-k[c])**2 for c in range(3)));p[n:n+3]=k
+    for k in(LUCHT,KOP,'#ffffff',INKT,GEEL,ORANJE,'#ff9a3d'):
+        k=ImageColor.getrgb(k);n=min(range(0,len(p),3),key=lambda i:sum((p[i+c]-k[c])**2 for c in range(3)))
+        if sum((p[n+c]-k[c])**2 for c in range(3))<1200:p[n:n+3]=k     # alleen als de kleur echt voorkomt
     q.putpalette(p);q.save(os.path.join(UIT+'.nieuw',pad+'.png'),optimize=True)
 def schild(d,x,y,nr,h):
     f=F(800,round(h*.62));b=f.getlength(nr)/Z+h*.5;k='#c4232b' if nr[0]=='A' else GEEL
@@ -106,7 +110,7 @@ def algemeen(P,om):
     titel(d,'Wegwerk en ov-projecten in Nederland',190,260);tekst(d,56,540,'Wat is nu bezig en wat komt eraan?',F(700,30),INKT);tekst(d,56,582,'Voor heel Nederland, tot na 2030',F(700,26),GRIJS);bewaar(im,'site')
 def iconen():
     for n,g in(('icoon-192',192),('icoon-512',512),('icoon-180',180)):
-        q=g*4;im=Image.new('RGB',(q,q),GEEL);d=ImageDraw.Draw(im);icoon(d,'weg',q*.13,q*.33,q*.34,'#1a1a1a');icoon(d,'trein',q*.53,q*.33,q*.34,'#1a1a1a');im.resize((g,g),Image.LANCZOS).save(os.path.join(HIER,'site',n+'.png'),optimize=True)
+        im=Image.open(os.path.join(HIER,'geo','logo-vol.png')).convert('RGB');im.resize((g,g),Image.LANCZOS).save(os.path.join(HIER,'site',n+'.png'),optimize=True)
     json.dump({'name':NAAM,'short_name':NAAM,'description':'Wegwerk en ov-projecten in Nederland op de kaart','lang':'nl','start_url':'./','scope':'./','display':'standalone','background_color':'#f3f6f8','theme_color':KOP,'icons':[{'src':f'icoon-{g}.png','sizes':f'{g}x{g}','type':'image/png','purpose':d} for g in(192,512) for d in('any','maskable')]},open(os.path.join(HIER,'site','app.webmanifest'),'w'),ensure_ascii=False)
 def maak():
     P=lees(KAART,'projecten.json');om=omtrek();shutil.rmtree(UIT+'.nieuw',ignore_errors=True)
