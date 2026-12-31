@@ -1,6 +1,6 @@
 # Maakt een pagina per project, gemeente en weg, een overzicht en de sitemap. Draaien na rss.py: python3 paginas.py
 # Een projectpagina stuurt bezoekers door naar de kaart. LinkedIn, WhatsApp en Google lezen er de titel en het deelplaatje.
-import hashlib,json,math,os,re,shutil
+import hashlib,json,math,os,re,shutil,time
 from html import escape as E
 from rss import HIER,KAART,NAAM,SITE,SRT,lees,slug,verdeel,wanneer
 UIT=os.path.join(HIER,'site');MAX=150     # zoveel wegwerkmeldingen op een pagina
@@ -33,30 +33,45 @@ def project(p):
 def wli(w,o):
     n,soort,g,c,b,per,np,z=w[:8];a,e=per[0];dicht='dicht' in o['gevolg'][g].lower()
     return f'''<li><b><a href="@OP@#wegwerk={c[0]},{c[1]}">{E(n)}</a></b><span{' class="d"' if dicht else ''}>{E(o['gevolg'][g])}</span><span> · {'nu bezig, ' if a<=o['t'] else wanneer(a)+' '}{'tot '+wanneer(e) if e else 'einde onbekend'} · {E(o['beheer'][b])}</span></li>'''
-def plek(soort,n,ww,pr,box,o):
+def buren(grens):
+    # Gemeenten met een gedeeld stuk grens: de grenzen zijn vereenvoudigd, dus een punt binnen 300 meter telt ook.
+    V={n:[p for q in v for p in q[0]] for n,v in grens.items()};C={}
+    for n,L in V.items():
+        for x,y in L:C.setdefault((int(x/.0044),int(y/.0027)),set()).add(n)
+    B={n:set() for n in V}
+    for n,L in V.items():
+        for x,y in L:
+            i,j=int(x/.0044),int(y/.0027)
+            for a in(-1,0,1):
+                for b in(-1,0,1):B[n]|=C.get((i+a,j+b),set())
+    return {n:sorted(b-{n},key=lambda m:slug(m.replace("'s-",''))) for n,b in B.items()}
+def plek(soort,n,ww,pr,box,o,buur=()):
     s=slug(n);waar=('in ' if soort=='gemeente' else 'op de ')+n;pr=sorted(pr,key=lambda p:('nu geel oranje rood ? x'.split().index(p['b']),p['s']));nu=sum(w[5][0][0]<=o['t'] for w in ww)
     ww=sorted(ww,key=lambda w:('dicht' not in o['gevolg'][w[2]].lower(),w[5][0][0]>o['t'],w[5][0][0]));mv=lambda k,a,b:f'{k} {a if k==1 else b}'
-    over=f"{mv(len(ww),'melding','meldingen')} van wegwerk {waar}, nu en in de komende {o['dagen']} dagen"+(f", en {mv(len(pr),'project','projecten')}" if pr else '')+'. Met planning, hinder en kaart.'
-    l=f'''<h1>Wegwerkzaamheden {E(waar)}</h1><p>Nu bezig: {mv(nu,'keer wegwerk','keer wegwerk')}. Gepland in de komende {o['dagen']} dagen: {len(ww)-nu}.{f" Grotere projecten: {len(pr)}." if pr else ''}</p><p class="m">Bijgewerkt op {wanneer(o['t'])}. Bron van het wegwerk: NDW.</p>
+    over=f"{mv(len(ww),'melding','meldingen')} van lokaal wegwerk {waar}, nu en in de komende {o['dagen']} dagen"+(f", en {mv(len(pr),'groot project','grote projecten')}" if pr else '')+'. Met planning, hinder en kaart.'
+    l=f'''<h1>Wegwerkzaamheden {E(waar)}</h1><p>Nu bezig: {mv(nu,'keer wegwerk','keer wegwerk')}. Gepland in de komende {o['dagen']} dagen: {len(ww)-nu}.{f" Grote projecten: {len(pr)}." if pr else ''}</p><p class="m">Bijgewerkt op {wanneer(o['t'])}. Bron van het wegwerk: NDW.</p>
 <p class="kn"><a href="@OP@#kaart={','.join(f'{v:.3f}' for v in box)}">Bekijk op de kaart</a><a href="@OP@rss/{soort}/{s}.xml">Volg via RSS</a><a href="@OP@overzicht/">Andere plaatsen en wegen</a></p>'''
-    if pr:l+='<h2>Projecten</h2><ul class="r">'+''.join(f'''<li>{chip(p['b'])}<b><a href="@OP@project/{pslug(p)}/">{E(naam(p))}</a></b><span>Start: {E(p['s'])}{f". Klaar: {E(p['e'])}" if p['e'] else ''}. {E(p['x'])}</span></li>''' for p in pr)+'</ul>'
-    l+='<h2>Wegwerk</h2>'+('<ul class="r">'+''.join(wli(w,o) for w in ww[:MAX])+'</ul>' if ww else f"<p>Er zijn geen meldingen voor de komende {o['dagen']} dagen.</p>")+(f'<p class="m">Dit zijn de eerste {MAX} van {len(ww)} meldingen. Op de kaart staan ze allemaal.</p>' if len(ww)>MAX else '')
+    if pr:l+='<h2>Grote projecten</h2><ul class="r">'+''.join(f'''<li>{chip(p['b'])}<b><a href="@OP@project/{pslug(p)}/">{E(naam(p))}</a></b><span>Start: {E(p['s'])}{f". Klaar: {E(p['e'])}" if p['e'] else ''}. {E(p['x'])}</span></li>''' for p in pr)+'</ul>'
+    l+='<h2>Lokaal wegwerk</h2>'+('<ul class="r">'+''.join(wli(w,o) for w in ww[:MAX])+'</ul>' if ww else f"<p>Er zijn geen meldingen voor de komende {o['dagen']} dagen.</p>")+(f'<p class="m">Dit zijn de eerste {MAX} van {len(ww)} meldingen. Op de kaart staan ze allemaal.</p>' if len(ww)>MAX else '')
+    if buur:l+='<h2>Wegwerkzaamheden in de buurt</h2><ul class="o">'+''.join(f'<li><a href="@OP@gemeente/{slug(m)}/">{E(m)}</a></li>' for m in buur)+'</ul>'
     pagina(f'{soort}/{s}/','Wegwerkzaamheden '+waar,over,f'{soort}/{s}',l)
 def maak(v=None,stil=False):
     o,gem,weg=v or verdeel();P=lees(KAART,'projecten.json');grens=lees(HIER,'geo','gemeenten.json');refs=lees(HIER,'geo','refs.json');N=os.path.join(UIT,'.nieuw')
     shutil.rmtree(N,ignore_errors=True);S=[pslug(p) for p in P];assert len(set(S))==len(S),'twee projecten met hetzelfde adres'
     doos=lambda q:(min(p[0] for p in q),min(p[1] for p in q),max(p[0] for p in q),max(p[1] for p in q))
     for p in P:project(p)
-    for n,(w,pr) in gem.items():plek('gemeente',n,w,pr,doos([p for q in grens[n] for p in q[0]]),o)
+    B=buren(grens)
+    for n,(w,pr) in gem.items():plek('gemeente',n,w,pr,doos([p for q in grens[n] for p in q[0]]),o,[m for m in B[n] if m in gem])
     for n,(w,pr) in weg.items():plek('weg',n,w,pr,doos([p for l in refs[n] for p in l]),o)
     li=lambda s,L:'<ul class="o">'+''.join(f'<li><a href="@OP@{s}/{slug(n)}/">{E(n)}</a></li>' for n in L)+'</ul>'
-    pagina('overzicht/','Wegwerkzaamheden per gemeente en per weg','Kies een gemeente of een weg en zie het wegwerk van nu, de planning en de grotere projecten.','site',
+    pagina('overzicht/','Wegwerkzaamheden per gemeente en per weg','Kies een gemeente of een weg en zie het wegwerk van nu, de planning en de grote projecten.','site',
      '<h1>Wegwerkzaamheden per gemeente en per weg</h1><p class="kn"><a href="@OP@">Open de kaart</a></p><h2>Gemeenten</h2>'+li('gemeente',sorted(gem,key=lambda n:slug(n.replace("'s-",''))))+'<h2>Snelwegen</h2>'+li('weg',[n for n in weg if n[0]=='A'])+'<h2>N-wegen</h2>'+li('weg',[n for n in weg if n[0]=='N']))
     for m in('project','gemeente','weg','overzicht'):
         shutil.rmtree(os.path.join(UIT,m),ignore_errors=True);os.rename(os.path.join(N,m),os.path.join(UIT,m))
     os.rmdir(N)
     with open(os.path.join(UIT,'pagina.css'),'w') as f:f.write(CSS)
+    dag=time.strftime('%Y-%m-%d')
     U=['','overzicht/']+[f'gemeente/{slug(n)}/' for n in gem]+[f'weg/{slug(n)}/' for n in weg]
-    with open(os.path.join(UIT,'sitemap.xml'),'w') as f:f.write('<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">'+''.join(f'<url><loc>{SITE}{u}</loc></url>' for u in U)+'</urlset>')
+    with open(os.path.join(UIT,'sitemap.xml'),'w') as f:f.write('<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">'+''.join(f'<url><loc>{SITE}{u}</loc><lastmod>{dag}</lastmod></url>' for u in U)+'</urlset>')
     if not stil:print(len(P),'projectpagina\'s,',len(gem),'gemeenten,',len(weg),'wegen')
 if __name__=='__main__':maak()

@@ -61,7 +61,14 @@ def kleur(d):
         d['y']=('>' if later else '')+str(y)
         if later:y+=1
         d['b']='geel' if y<=2030 else 'oranje' if y<2035 else 'rood'
+FR=json.load(open('geo/fietsroutes.json'))
 for d in D:
+    if d['t']=='fiets':
+        # Fietsproject: een route uit geo/fietsroutes.json, een lijst met punten, of een punt
+        q=d.pop('pts')[0];ls=FR[q] if isinstance(q,str) else [q] if isinstance(q,list) else []
+        if ls:d['l']=[[[round(x,5),round(y,5)] for x,y in LineString(l).simplify(.00004).coords] for l in ls]
+        d['c']=mid(max(d['l'],key=len)) if ls else list(q)
+        kleur(d);continue
     p=[list(x) if x!='straight' else x for x in d.pop('pts')];st=p[0]=='straight'
     if st:p=p[1:]
     mw=d['r'].startswith('A')
@@ -142,6 +149,9 @@ def am(n,url,s,e,b_,k,x,g,t='weg',y=''):
     if y:d['y']=y
     A.append(leg(d,g))
 J='2027';V='Onderhoud';N='Aanleg';H='Afsluiting'
+# Fietsprojecten
+am('De Oostbrug','de-oostbrug-fietsend-het-ij-over','2031','op zijn vroegst 2034','oranje',N,'Fiets- en voetgangersbrug over het IJ tussen het Hamerkwartier in Noord en het Azartplein in Oost, op de plek waar nu de Oostpont vaart. De gemeente verwacht 20.000 mensen per dag. De precieze plek staat nog niet vast: de lijn is een schets.',LineString([(4.9368,52.3777),(4.9364,52.3850)]),t='fiets',y='2031')
+am('Wandel- en fietsroute Noorder IJplas','noorder-ijplas-wandel-en-fietsroute','augustus 2025','eind 2027','nu',N,'Nieuwe route langs de Noorder IJplas tussen de Toetsenbordweg in Amsterdam en de Sluispolderweg in Zaandam, met een brug over Zijkanaal H voor fietsers en wandelaars. De brug is vertraagd: de aanleg begint in het voorjaar van 2027.',LineString([(4.85695,52.4212),(4.85712,52.42035),(4.8574,52.42022),(4.85772,52.42036),(4.8602,52.42005),(4.86012,52.41975),(4.85919,52.41889),(4.85843,52.41817),(4.85789,52.41764),(4.85781,52.4174),(4.85808,52.41711),(4.85854,52.41702),(4.85902,52.41688),(4.85965,52.41677),(4.86018,52.41661),(4.8617,52.41661),(4.86196,52.41641),(4.86191,52.4161),(4.86264,52.41623),(4.8631,52.41616),(4.86403,52.41612),(4.86435,52.41625),(4.86497,52.41658),(4.86611,52.41615),(4.8667,52.41594),(4.86745,52.41567),(4.8672,52.4153),(4.86752,52.41506),(4.86888,52.4144)]),t='fiets')
 am('Adelaarsweg','adelaarsweg-midden-en-zuid-werkzaamheden','al begonnen','eind november 2027','nu',V,'Nieuwe bestrating, voetpaden, verlichting, riool en waterleiding tussen de IJ-tunnel en de Eendenstraat. Er wordt per deel gewerkt. Auto’s kunnen niet door het deel waar gewerkt wordt, het fietspad blijft open.',S_('Adelaarsweg'))
 _t=[LineString(dec(s)) for c,l,n,s in b['roads'] if b['names'][n]=='Burgemeester Stramanweg' and l==1]
 print('stramanweg tunnel',[tuple(round(v,4) for v in t.centroid.coords[0]) for t in _t])
@@ -171,7 +181,7 @@ lz=[k for k in ST if 'Lohuizen' in k];print(lz)
 am('Zeeburgerdijk','zeeburgerdijk-kruising','5 januari 2027','20 augustus 2027','geel',V,'Nieuw asfalt, een veiliger kruispunt en nieuwe bushaltes bij de Th.K. van Lohuizenlaan. De kruising is dicht. Auto’s rijden om via Molukkenstraat en Insulindeweg, en bus 42 rijdt een andere route.',kr('Zeeburgerdijk',lz[0]),y=J)
 D+=A
 for d in D:
-    if 'l' in d and not d.get('a'):d['l']=[d['l']]
+    if 'l' in d and not d.get('a') and d['t']!='fiets':d['l']=[d['l']]
 print(len(D),collections.Counter(d['b'] for d in D if not d.get('a')),collections.Counter(d['b'] for d in A))
 for q in ('Parnassusweg','Beethovenstraat','Buitenveldertselaan','Van Leijenberghlaan'):print(q,kr('De Boelelaan',q),S_(q).bounds)
 print(S_('De Boelelaan').bounds)
@@ -221,7 +231,7 @@ adm=json.load(open('geo/admin.json'));std=[c for c in json.load(open('geo/steden
 for c in std:
     if c[0]=='Almere Stad':c[0]='Almere'
 std.append(['Den Haag',4.300,52.078,550000]);std.sort(key=lambda c:-c[3])
-G=dict(wbuiten=json.load(open('geo/wbuiten.json')),water=json.load(open('geo/water_lo.json')),grens=adm['grens'],buiten=adm['buiten'],nweg=json.load(open('geo/nroads.json')),spoor=json.load(open('geo/nlrail.json')),steden=std)
+G=dict(wbuiten=json.load(open('geo/wbuiten.json')),water=json.load(open('geo/water_lo.json')),grens=adm['grens'],buiten=adm['buiten'],nweg=json.load(open('geo/nroads.json')),spoor=json.load(open('geo/nlrail.json')),steden=std,stations=[[n,*c] for n,c in sorted(json.load(open('geo/stations.json')).items()) if '(' not in n])
 # Foto's van de bronpagina's: 'plaats|wegnummer|naam' -> adres van de afbeelding
 FOTO=json.load(open('geo/fotos.json'))
 for d in D:

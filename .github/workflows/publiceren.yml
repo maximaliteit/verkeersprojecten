@@ -35,6 +35,13 @@ jobs:
           SITE="https://${GITHUB_REPOSITORY_OWNER}.github.io/${GITHUB_REPOSITORY#*/}"
           echo "::warning::Wegwerk ophalen is mislukt, het vorige bestand blijft online."
           curl -fsSL --max-time 60 -o oud.json "$SITE/kaart/wegwerk.json" && python3 -m json.tool oud.json /dev/null && mv oud.json site/kaart/wegwerk.json || echo "::warning::Er is nog geen vorig bestand."
+      - name: Spoorwerk ophalen bij OpenOV
+        # De bron weigert soms een verzoek (te druk). Dan houden we het spoorwerk dat nu online staat.
+        run: |
+          python3 spoorwerk.py && exit 0
+          SITE="https://${GITHUB_REPOSITORY_OWNER}.github.io/${GITHUB_REPOSITORY#*/}"
+          echo "::warning::Spoorwerk ophalen is mislukt, het vorige bestand blijft online."
+          curl -fsSL --max-time 60 -o oud.json "$SITE/kaart/spoorwerk.json" && python3 -m json.tool oud.json /dev/null && mv oud.json site/kaart/spoorwerk.json || echo "::warning::Er is nog geen vorig bestand."
       - name: Site bouwen
         run: |
           python3 bouw.py

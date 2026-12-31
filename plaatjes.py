@@ -19,6 +19,10 @@ def icoon(d,soort,x,y,g,kleur,dik=2.7):
         for a,b in q:d.ellipse([a-w/2,b-w/2,a+w/2,b+w/2],fill=kleur)
     if soort=='weg':
         for l in(((8.5,3),(4,21)),((15.5,3),(20,21)),((12,4),(12,7)),((12,11),(12,14)),((12,18),(12,21))):lijn(*l)
+    elif soort=='fiets':
+        for m in(6,18):
+            (a,b),(c,e)=P((m-3.7-dik/2,12.3-dik/2),(m+3.7+dik/2,19.7+dik/2));d.ellipse([a,b,c,e],outline=kleur,width=w)
+        for l in(((6,16),(9.2,9.5),(15.3,9.5),(12,16),(6,16)),((9.2,9.5),(12,16)),((18,16),(14.5,5.5),(17,5.5)),((7.5,6.5),(10.5,6.5))):lijn(*l)
     else:
         (a,b),(c,e)=P((5-dik/2,3-dik/2),(19+dik/2,17+dik/2));d.rounded_rectangle([a,b,c,e],radius=4*k,outline=kleur,width=w)
         for l in(((5,10.5),(19,10.5)),((8.5,17),(6,21)),((15.5,17),(18,21))):lijn(*l)
@@ -74,9 +78,9 @@ def titel(d,t,y,ruimte,b=690):
         if len(r)*n*1.12<=ruimte and all(F(800,n).getlength(q)<=b*Z for q in r):break
     for i,q in enumerate(r):tekst(d,56,y+n*.86+i*n*1.12,q,F(800,n),INKT)
 def project(a):
-    p,om=a;im=basis(om);d=ImageDraw.Draw(im);k,i,naam=KL[p['b']];s='weg' if p['t']!='ov' else 'trein'
-    d.rounded_rectangle([56*Z,152*Z,(56+84)*Z,(152+84)*Z],radius=(42 if s=='trein' else 14)*Z,fill=k);icoon(d,s,72*Z,168*Z,52*Z,i)
-    tekst(d,160,186,'Wegproject' if s=='weg' else 'Ov-project',F(700,27),GRIJS);tekst(d,160,224,naam,F(800,30),INKT);x=170+F(800,30).getlength(naam)/Z+14
+    p,om=a;im=basis(om);d=ImageDraw.Draw(im);k,i,naam=KL[p['b']];s={'weg':'weg','ov':'trein'}.get(p['t'],p['t'])
+    d.rounded_rectangle([56*Z,152*Z,(56+84)*Z,(152+84)*Z],radius=(42 if s!='weg' else 14)*Z,corners=None if s!='fiets' else (True,False,True,False),fill=k);icoon(d,s,72*Z,168*Z,52*Z,i)
+    tekst(d,160,186,{'weg':'Wegproject','trein':'Ov-project','fiets':'Fietsproject'}[s],F(700,27),GRIJS);tekst(d,160,224,naam,F(800,30),INKT);x=170+F(800,30).getlength(naam)/Z+14
     for nr in re.findall(r'\b[AN]\d+\b',p['r'])[:2]:x+=schild(d,x,193,nr,42)+10
     titel(d,p['n']+(f" ({p['a']})" if p['a'] and p['a'] not in p['n'] else ''),268,222);x=56
     for kop,w in(('Start',p['s']),('Klaar',p['e'])):
