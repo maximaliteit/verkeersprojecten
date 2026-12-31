@@ -241,6 +241,11 @@ if FOTO:print('foto zonder project:',list(FOTO))
 J_=lambda o:json.dumps(o,ensure_ascii=False,separators=(',',':')).replace('</','<\\/')
 # Projecten voor rss.py, plaatjes.py en paginas.py
 json.dump([{k:d.get(k,'') for k in('r','n','a','s','e','k','x','t','src','b','c','p')} for d in D],open('site/kaart/projecten.json','w'),ensure_ascii=False,separators=(',',':'))
+# Grens per gemeente, los zodat de kaart alleen de gekozen gemeente hoeft te laden
+import os,shutil
+from rss import slug
+shutil.rmtree('site/kaart/grens',ignore_errors=True);os.makedirs('site/kaart/grens')
+for n,g in json.load(open('geo/gemeenten.json')).items():json.dump({'n':n,'g':g},open(f'site/kaart/grens/{slug(n)}.json','w'),ensure_ascii=False,separators=(',',':'))
 # Volledige HTML-pagina, zodat de map site/ op elke webserver werkt
 from rss import SITE
 KOP='<!doctype html><html lang="nl"><head><meta charset="utf-8"><script>try{var t=localStorage.getItem("thema");if(t)document.documentElement.dataset.theme=t}catch(e){}</script><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="description" content="Kaart met wegwerk en ov-projecten in Nederland: wat er nu bezig is en wat er tot na 2030 aankomt."><meta property="og:type" content="website"><meta property="og:title" content="Wegwerkradar"><meta property="og:description" content="Kaart met wegwerk en ov-projecten in Nederland: wat er nu bezig is en wat er tot na 2030 aankomt."><meta property="og:site_name" content="Wegwerkradar"><meta property="og:url" content="'+SITE+'"><meta property="og:image" content="'+SITE+'deel/site.png"><meta property="og:image:width" content="1200"><meta property="og:image:height" content="630"><meta name="twitter:card" content="summary_large_image"><link rel="canonical" href="'+SITE+'"><link rel="icon" href="icoon-192.png"><link rel="apple-touch-icon" href="icoon-180.png"><link rel="manifest" href="app.webmanifest"><meta name="theme-color" content="#0b3f66"><style>:root{color-scheme:light}body{margin:0}[hidden]{display:none!important}</style></head><body>\n'

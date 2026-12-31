@@ -6,6 +6,7 @@ site/index.html
 site/kaart/wegwerk.json
 site/kaart/spoorwerk.json
 site/kaart/projecten.json
+site/kaart/grens/
 site/rss/
 site/deel/
 site/project/
