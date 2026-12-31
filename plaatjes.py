@@ -1,4 +1,4 @@
-# Maakt de deelplaatjes (open graph, 1200x630) per project, gemeente en weg, en de iconen van de site.
+# Maakt de deelplaatjes (open graph, 1200x630) per project, provincie, gemeente en weg, en de iconen van de site.
 # Draaien na bouw.py: python3 plaatjes.py            (nodig: Pillow en shapely, zie requirements.txt)
 import json,os,re,shutil,sys
 from concurrent.futures import ProcessPoolExecutor
@@ -91,13 +91,13 @@ def project(a):
     punt(d,p['c'],k);bewaar(im,'project/'+slug(f"{p['r']} {p['n']} {p['a']}"))
 def plek(a):
     soort,n,vorm,om=a;im=basis(om);d=ImageDraw.Draw(im)
-    if soort=='gemeente':
+    if soort!='weg':
         for q in vorm:d.polygon([op(p) for p in q[0]],fill=KL['nu'][0],outline=KL['nu'][0],width=3*Z)
         x=[p[0] for q in vorm for p in q[0]];y=[p[1] for q in vorm for p in q[0]]
         if max(x)-min(x)<.2:punt(d,((min(x)+max(x))/2,(min(y)+max(y))/2),KL['nu'][0],9)
     else:
         for l in vorm:d.line([op(p) for p in l],fill='#c4232b' if n[0]=='A' else '#e0a900',width=7*Z,joint='curve')
-    tekst(d,56,206,'Wegwerk en projecten '+('in' if soort=='gemeente' else 'op de'),F(700,34),GRIJS)
+    tekst(d,56,206,'Wegwerk en projecten '+{'weg':'op de','gemeente':'in','provincie':'in de provincie'}[soort],F(700,34),GRIJS)
     titel(d,n,236,230);tekst(d,56,540,'Nu bezig en gepland',F(700,30),INKT);tekst(d,56,582,'Bekijk het op de kaart',F(700,26),GRIJS);bewaar(im,f'{soort}/{slug(n)}')
 def algemeen(P,om):
     im=basis(om);d=ImageDraw.Draw(im)
@@ -110,8 +110,8 @@ def iconen():
     json.dump({'name':NAAM,'short_name':NAAM,'description':'Wegwerk en ov-projecten in Nederland op de kaart','lang':'nl','start_url':'./','scope':'./','display':'standalone','background_color':'#f3f6f8','theme_color':KOP,'icons':[{'src':f'icoon-{g}.png','sizes':f'{g}x{g}','type':'image/png','purpose':d} for g in(192,512) for d in('any','maskable')]},open(os.path.join(HIER,'site','app.webmanifest'),'w'),ensure_ascii=False)
 def maak():
     P=lees(KAART,'projecten.json');om=omtrek();shutil.rmtree(UIT+'.nieuw',ignore_errors=True)
-    for s in('project','gemeente','weg'):os.makedirs(os.path.join(UIT+'.nieuw',s))
-    refs=lees(HIER,'geo','refs.json');L=[('gemeente',n,v,om) for n,v in lees(HIER,'geo','gemeenten.json').items()]+[('weg',q,l,om) for q,l in refs.items() if re.fullmatch(r'[AN]\d+',q)]
+    for s in('project','provincie','gemeente','weg'):os.makedirs(os.path.join(UIT+'.nieuw',s))
+    refs=lees(HIER,'geo','refs.json');G=lees(HIER,'geo','gemeenten.json');pv=lees(HIER,'geo','provincies.json');L=[('gemeente',n,v,om) for n,v in G.items()]+[('provincie',v,[q for n in G if pv[n]==v for q in G[n]],om) for v in sorted(set(pv.values()))]+[('weg',q,l,om) for q,l in refs.items() if re.fullmatch(r'[AN]\d+',q)]
     with ProcessPoolExecutor(min(4,os.cpu_count() or 1)) as ex:list(ex.map(project,[(p,om) for p in P],chunksize=20));list(ex.map(plek,L,chunksize=20))
     algemeen(P,om);iconen();shutil.rmtree(UIT,ignore_errors=True);os.rename(UIT+'.nieuw',UIT);print(len(P)+len(L)+1,'deelplaatjes')
 if __name__=='__main__':maak()
